@@ -1,0 +1,1714 @@
+<!DOCTYPE html>
+<html lang="mn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Бэлэг Хаус</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Marck+Script&family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script>
+tailwind.config = {
+  theme: {
+    extend: {
+      colors: { cream: '#FAF8F5', ink: '#1C1917', forest: '#14532D', gold: '#D97706', pine: '#D4A373' },
+      fontFamily: { sans: ['Montserrat', 'Inter', 'system-ui', 'sans-serif'], script: ['"Marck Script"', 'cursive'] }
+    }
+  }
+};
+</script>
+<style>
+  /* Layout idea: warm paper page, forest-green structure, amber as the single action color, one dark 3D stage. */
+  :root {
+    --cream: #FAF8F5;
+    --ink: #1C1917;
+    --forest: #14532D;
+    --gold: #D97706;
+    --pine: #D4A373;
+    color-scheme: light;
+  }
+  html { scroll-behavior: smooth; }
+  html, body { background: var(--cream); color: var(--ink); }
+  body { font-family: 'Montserrat', 'Inter', system-ui, sans-serif; -webkit-font-smoothing: antialiased; margin: 0; }
+  .script { font-family: 'Marck Script', cursive; }
+  .tnum { font-variant-numeric: tabular-nums; }
+  h1, h2, h3 { text-wrap: balance; }
+  :focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+  .stage:focus-visible { outline-offset: -3px; }
+  .glass { background: rgba(250,248,245,.72); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
+  .glass-dark { background: rgba(28,25,23,.62); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+  .grain { background-image: repeating-linear-gradient(90deg, rgba(212,163,115,.14) 0 1px, transparent 1px 22px); }
+  @keyframes rise { from { opacity: 0; transform: translateY(14px);} to { opacity: 1; transform: none; } }
+  .rise { animation: rise .7s ease both; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .rise { animation: none; } }
+  input[type=range] { accent-color: var(--gold); }
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
+
+<script type="text/babel" data-presets="react">
+const { useState, useEffect, useRef, useMemo, useCallback } = React;
+
+/* =====================================================================
+   ICONS (Lucide-style, 24px stroke icons)
+   ===================================================================== */
+const ICONS = {
+  menu: ['M4 6h16', 'M4 12h16', 'M4 18h16'],
+  x: ['M18 6 6 18', 'M6 6l12 12'],
+  phone: ['M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z'],
+  sun: ['M12 2v2', 'M12 20v2', 'M4.93 4.93l1.41 1.41', 'M17.66 17.66l1.41 1.41', 'M2 12h2', 'M20 12h2', 'M6.34 17.66l-1.41 1.41', 'M19.07 4.93l-1.41 1.41', 'circle:12,12,4'],
+  moon: ['M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z'],
+  arrowRight: ['M5 12h14', 'M12 5l7 7-7 7'],
+  check: ['M20 6 9 17l-5-5'],
+  home: ['m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z', 'M9 22V12h6v10'],
+  pin: ['M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z', 'circle:12,10,3'],
+  eye: ['M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z', 'circle:12,12,3'],
+  layers: ['m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z', 'm22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65', 'm22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65'],
+  flame: ['M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z'],
+  wrench: ['M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z'],
+  pen: ['m12 19 7-7 3 3-7 7-3-3z', 'M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z', 'M2 2l7.586 7.586', 'circle:11,11,2'],
+  truck: ['M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2', 'M15 18H9', 'M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14', 'circle:17,18,2', 'circle:7,18,2'],
+  compass: ['circle:12,12,10', 'm16.24 7.76-1.804 5.411a2 2 0 0 1-1.265 1.265L7.76 16.24l1.804-5.411a2 2 0 0 1 1.265-1.265z'],
+  move: ['M5 9l-3 3 3 3', 'M9 5l3-3 3 3', 'M15 19l-3 3-3-3', 'M19 9l3 3-3 3', 'M2 12h20', 'M12 2v20'],
+  facebook: ['M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z'],
+  message: ['M7.9 20A9 9 0 1 0 4 16.1L2 22Z'],
+  clock: ['circle:12,12,10', 'M12 6v6l4 2'],
+  globe: ['circle:12,12,10', 'M2 12h20', 'M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z'],
+  send: ['m22 2-7 20-4-9-9-4Z', 'M22 2 11 13'],
+  box: ['M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z', 'm3.3 7 8.7 5 8.7-5', 'M12 22V12'],
+  ruler: ['M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.4 2.4 0 0 1 0-3.4l2.6-2.6a2.4 2.4 0 0 1 3.4 0Z', 'm14.5 12.5 2-2', 'm11.5 9.5 2-2', 'm8.5 6.5 2-2', 'm17.5 15.5 2-2'],
+  mountain: ['m8 3 4 8 5-5 5 15H2L8 3z'],
+};
+function Icon({ name, size = 20, className = '', strokeWidth = 1.8 }) {
+  const parts = ICONS[name] || [];
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth}
+      strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
+      {parts.map((p, i) => {
+        if (p.startsWith('circle:')) {
+          const [cx, cy, r] = p.slice(7).split(',').map(Number);
+          return <circle key={i} cx={cx} cy={cy} r={r} />;
+        }
+        return <path key={i} d={p} />;
+      })}
+    </svg>
+  );
+}
+
+/* =====================================================================
+   LOGO (SVG recreation of the circular brand mark)
+   ===================================================================== */
+function SunMountains({ x = 0, y = 0, s = 1 }) {
+  return (
+    <g transform={`translate(${x} ${y}) scale(${s})`}>
+      {/* sun */}
+      <circle cx="0" cy="-8" r="13" fill="none" stroke="#F5A623" strokeWidth="2.6" />
+      <path d="M0 -29 q5 -4 1 -9 t3 -8" fill="none" stroke="#F5A623" strokeWidth="2.2" strokeLinecap="round" />
+      <path d="M-17 -24 q-1 -6 -7 -6 t-7 -5" fill="none" stroke="#F5A623" strokeWidth="2.2" strokeLinecap="round" />
+      <path d="M17 -24 q2 -6 8 -6 t6 -6" fill="none" stroke="#F5A623" strokeWidth="2.2" strokeLinecap="round" />
+      <path d="M-24 -10 q-5 0 -8 4 t-8 1" fill="none" stroke="#F5A623" strokeWidth="2.2" strokeLinecap="round" />
+      <path d="M24 -10 q5 -1 7 3 t7 0" fill="none" stroke="#F5A623" strokeWidth="2.2" strokeLinecap="round" />
+      {/* mountains */}
+      <path d="M-46 24 L-26 4 L-12 16 L10 -8 L46 26" fill="none" stroke="#14532D" strokeWidth="3.4" strokeLinejoin="miter" />
+      <path d="M-34 24 L-26 14 L-18 22" fill="none" stroke="#14532D" strokeWidth="2" />
+      <path d="M-4 24 L10 6 L22 18" fill="none" stroke="#14532D" strokeWidth="2" />
+    </g>
+  );
+}
+
+function Logo({ variant = 'horizontal', size = 44, light = false }) {
+  if (variant === 'circle') {
+    return (
+      <svg width={size} height={size} viewBox="0 0 200 200" role="img" aria-label="Бэлэг Хаус лого">
+        <circle cx="100" cy="100" r="96" fill={light ? 'rgba(255,255,255,.04)' : '#fff'} stroke={light ? '#FAF8F5' : '#1C1917'} strokeWidth="2.4" />
+        <SunMountains x={100} y={58} s={0.62} />
+        <text x="100" y="118" textAnchor="middle" className="script" fontSize="36" fill={light ? '#FAF8F5' : '#1C1917'}>Бэлэг Хаус</text>
+        <text x="100" y="140" textAnchor="middle" className="script" fontSize="11" fill={light ? '#FAF8F5' : '#1C1917'}>Таны гэр - Бидний амжилт</text>
+        <text x="100" y="153" textAnchor="middle" fontSize="6" letterSpacing="1.4" fill={light ? '#FAF8F5' : '#1C1917'} fontFamily="Montserrat, sans-serif">NORDIC • A-FRAME</text>
+      </svg>
+    );
+  }
+  return (
+    <span className="inline-flex items-center gap-2.5" aria-label="Бэлэг Хаус">
+      <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden="true">
+        <circle cx="50" cy="50" r="47" fill="#fff" stroke="#1C1917" strokeWidth="2.5" />
+        <SunMountains x={50} y={52} s={0.74} />
+      </svg>
+      <span className="flex flex-col leading-none">
+        <span className="script text-[26px] text-ink">Бэлэг Хаус</span>
+        <span className="mt-0.5 text-[8.5px] font-semibold uppercase tracking-[.18em] text-forest">Таны гэр - Бидний амжилт</span>
+      </span>
+    </span>
+  );
+}
+
+/* =====================================================================
+   DATA
+   ===================================================================== */
+const PHONES = ['9002-9072', '8899-8094'];
+const NAV = [
+  { id: 'model', label: '64м² Загвар' },
+  { id: 'tour', label: '3D Аялал' },
+  { id: 'services', label: 'Үйлчилгээ' },
+  { id: 'estimator', label: 'Үнийн тооцоолуур' },
+  { id: 'contact', label: 'Холбоо барих' },
+];
+const ROOMS = {
+  T: { n: 6, name: 'Террас', area: '≈ 14м² (5.6м × 2.5м)', desc: 'Урд талын баруун тийш шахсан, 2500мм гүнтэй террас. Хар тавцан, зүүн талд 2 амралтын сандал, жижиг дугуй ширээ, ногоон ургамал. Баруун хажуу нь хэвтээ модон сараалжтай, урдаас 2 гишгүүртэй хар шат өгсөнө.' },
+  H: { n: 1, name: 'Гонх', area: '≈ 4м²', desc: 'Террасны хамгийн баруун мухарт байх хаалгаар орно. Зочны өрөөнөөс дотоод хаалгаар тусгаарлагдсан жижиг үүдний өрөө, баруун талд гутлын тавиур.' },
+  L: { n: 2, name: 'Зочны өрөө', area: '≈ 20м²', desc: 'Зүүн урд хэсэгт. Зүүн ханандаа ТВ, голд хээтэй хивс, ТВ руу харсан буйдан. Урд ханан дээр 1 босоо цонх, террас руу харсан ханан дээр 2 том цонх, зүүн хананы урд хэсэгт 1 босоо цонхтой.' },
+  K: { n: 2, name: 'Гал тогоо', area: '≈ 9м²', desc: 'Баруун хойд буланд L-хэлбэрийн тавилга: хойд хананд угаалтуур, зүүн талд нь хөргөгч, баруун хананд зуух ба плитка.' },
+  B: { n: 3, name: 'Унтлагын өрөө', area: '≈ 9м²', desc: 'Зүүн хойд буланд. Хойд ханандаа цонхтой, хойд хана налсан 2 хүний том ортой, баруун ханандаа хувцасны шүүгээтэй битүү өрөө.' },
+  BA: { n: 4, name: 'Ариун цэврийн өрөө', area: '≈ 4м²', desc: 'Унтлагын өрөө, гал тогооны дунд хойд талд байрлах битүү өрөө. Душ, бойлер, угаалтуур, суултуур, угаалгын машинтай.' },
+  TE: { n: 5, name: 'Техникийн хэсэг', area: '≈ 6м²', desc: 'Тусдаа өрөө биш. Гонхны хойно, баруун ханын дагуух нээлттэй хэсэг: 2 өндөр сандалтай ширээ, баруун ханандаа 1 цонхтой.' },
+};
+const ROOM_ORDER = ['T', 'H', 'L', 'K', 'B', 'BA', 'TE'];
+const PLAN_ITEMS = [
+  { n: 1, name: 'Гонх', id: 'H' },
+  { n: 2, name: 'Зочны өрөө, Гал тогоо', id: 'L' },
+  { n: 3, name: 'Унтлагын өрөө', id: 'B' },
+  { n: 4, name: 'Ариун цэврийн өрөө', id: 'BA' },
+  { n: 5, name: 'Техникийн хэсэг', id: 'TE' },
+  { n: 6, name: 'Террас', id: 'T' },
+];
+
+/* =====================================================================
+   THREE.JS — procedural 64м² house, tour logic
+   ===================================================================== */
+const FL = 0.4, WH = 2.8, EYE = 1.65, CEIL = FL + WH;
+
+const SPOTS = {
+  T:  { name: 'Террас',             pos: [1.3, 5.5],    th: -0.3,  ph: -0.08 },
+  H:  { name: 'Гонх',               pos: [2.7, 3.1],    th: 1.4,   ph: 0 },
+  L:  { name: 'Зочны өрөө',         pos: [-3.0, 0.9],   th: -2.5,  ph: -0.05 },
+  K:  { name: 'Гал тогоо',          pos: [1.9, -0.5],   th: -0.5,  ph: -0.05 },
+  B:  { name: 'Унтлагын өрөө',      pos: [-1.7, -0.95], th: 0.45,  ph: -0.12 },
+  BA: { name: 'Ариун цэврийн өрөө', pos: [0.15, -2.0],  th: -0.4,  ph: -0.1 },
+  TE: { name: 'Техникийн хэсэг',    pos: [1.3, 0.3],    th: -1.85, ph: -0.05 },
+};
+const NODES = {
+  T: SPOTS.T.pos, H: SPOTS.H.pos, L: SPOTS.L.pos, K: SPOTS.K.pos, B: SPOTS.B.pos, BA: SPOTS.BA.pos, TE: SPOTS.TE.pos,
+  FD: [3.2, 4.6], HD: [3.2, 3.6], HW: [1.5, 2.3], A: [0.9, 1.0], LA: [-1.7, 0.7], BRD: [-1.55, 0.0], BD: [0.35, -0.7],
+};
+const EDGES = [['T','FD'],['FD','HD'],['HD','H'],['H','HW'],['HW','A'],['A','LA'],['LA','L'],['LA','BRD'],['BRD','B'],['A','TE'],['A','K'],['A','BD'],['BD','BA']];
+const ADJ = {};
+EDGES.forEach(([a, b]) => { (ADJ[a] = ADJ[a] || []).push(b); (ADJ[b] = ADJ[b] || []).push(a); });
+const NEIGHBORS = { T: ['H'], H: ['T', 'L', 'K', 'TE'], L: ['H', 'B', 'K', 'TE'], K: ['H', 'L', 'BA', 'TE'], B: ['L', 'K'], BA: ['K', 'TE'], TE: ['H', 'L', 'K', 'BA'] };
+const WALK_RECTS = [
+  [-1.4, 3.6, 4.2, 6.3], [2.7, 3.6, 3.5, 4.4], [1.9, 3.4, 1.75, 3.8], [1.5, 1.95, 1.9, 2.7],
+  [-3.2, -1.3, -0.3, 3.8], [-3.6, 1.7, -0.3, 1.0], [-0.2, 1.7, -0.3, 3.8], [-1.3, -0.2, 3.3, 3.8],
+  [1.7, 3.0, -0.4, 1.0], [1.3, 3.0, -3.0, -0.3],
+  [-0.6, 1.1, -1.35, -0.3], [-0.1, 0.8, -1.5, -1.2], [-0.5, 1.0, -3.5, -1.4],
+  [-2.0, -1.1, -0.5, -0.3], [-3.6, -0.8, -1.5, -0.45], [-1.65, -1.25, -3.0, -1.5],
+];
+function walkable(x, z) { return WALK_RECTS.some(r => x >= r[0] && x <= r[1] && z >= r[2] && z <= r[3]); }
+function roomAt(x, z) {
+  if (z > 3.95 && x > -1.6) return 'T';
+  if (x > 1.8 && z > 1.65) return 'H';
+  if (x > -0.67 && x < 1.16 && z < -1.3) return 'BA';
+  if (x < -0.67 && z < -0.4) return 'B';
+  if (x >= 1.16 && z < -0.4) return 'K';
+  if (x >= 1.0 && z >= -0.4 && z <= 1.65) return 'TE';
+  return 'L';
+}
+function dist2(a, b) { return Math.hypot(a[0] - b[0], a[1] - b[1]); }
+function findPath(a, b) {
+  const dist = {}, prev = {}, Q = new Set(Object.keys(NODES));
+  Q.forEach(k => { dist[k] = 1e9; }); dist[a] = 0;
+  while (Q.size) {
+    let u = null; Q.forEach(k => { if (u === null || dist[k] < dist[u]) u = k; });
+    Q.delete(u); if (u === b) break;
+    (ADJ[u] || []).forEach(v => { const w = dist2(NODES[u], NODES[v]); if (dist[u] + w < dist[v]) { dist[v] = dist[u] + w; prev[v] = u; } });
+  }
+  const p = []; let c = b; while (c) { p.unshift(c); c = prev[c]; }
+  return p;
+}
+const easeIO = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+function angDiff(a, b) { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; }
+
+function createViewer(container, cb) {
+  const V3 = THREE.Vector3;
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.outputEncoding = THREE.sRGBEncoding;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.15;
+  const dom = renderer.domElement;
+  dom.style.cssText = 'display:block;width:100%;height:100%;touch-action:none;';
+  container.appendChild(dom);
+  const tip = document.createElement('div');
+  tip.style.cssText = 'position:absolute;left:0;top:0;pointer-events:none;z-index:5;opacity:0;transition:opacity .15s;white-space:nowrap;font:600 11px Montserrat,Inter,sans-serif;letter-spacing:.02em;color:#1c1917;background:rgba(255,255,255,.94);padding:4px 10px;border-radius:999px;box-shadow:0 2px 10px rgba(0,0,0,.25);transform:translate(-50%,-140%);';
+  container.appendChild(tip);
+  const hideTip = () => { tip.style.opacity = '0'; };
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 600);
+  camera.rotation.order = 'YXZ';
+
+  /* ---------- procedural textures ---------- */
+  let seed = 11;
+  const R = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+  function canvasTex(w, h, draw) {
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    draw(c.getContext('2d'), w, h);
+    const t = new THREE.CanvasTexture(c);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; t.encoding = THREE.sRGBEncoding;
+    return t;
+  }
+  const ANISO = (renderer.capabilities && renderer.capabilities.getMaxAnisotropy) ? Math.min(8, renderer.capabilities.getMaxAnisotropy()) : 4;
+  const mkCanvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+  const texFrom = (c, srgb = true) => { const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = ANISO; if (srgb) t.encoding = THREE.sRGBEncoding; return t; };
+  const grayOf = (src, fn) => { const c = mkCanvas(src.width, src.height), g = c.getContext('2d'); g.drawImage(src, 0, 0); const id = g.getImageData(0, 0, c.width, c.height), d = id.data; for (let i = 0; i < d.length; i += 4) { const v = fn(0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2]); d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 255; } g.putImageData(id, 0, 0); return c; };
+  // one wooden board with fibres, wavy grain and the odd knot
+  function plank(g, x, y, w, h, vert, hh, ss, ll) {
+    g.fillStyle = `hsl(${hh + R() * 4},${ss + R() * 8}%,${ll + R() * 7}%)`; g.fillRect(x, y, w, h);
+    const len = vert ? h : w, wid = vert ? w : h, N = Math.max(30, wid * 0.8 | 0);
+    for (let k = 0; k < N; k++) {
+      const o = R() * wid, dark = R() > .5; g.strokeStyle = dark ? `rgba(92,58,28,${.04 + R() * .13})` : `rgba(255,240,212,${.05 + R() * .11})`; g.lineWidth = .5 + R() * 1.5;
+      const P = (t, off) => vert ? [x + off, y + t] : [x + t, y + off]; let t = 0, a = R() * 6, amp = .6 + R() * 2.2, p = P(0, o); g.beginPath(); g.moveTo(p[0], p[1]);
+      while (t < len) { t += 12 + R() * 22; p = P(Math.min(t, len), clamp(o + Math.sin(t * .02 + a) * amp, 0, wid)); g.lineTo(p[0], p[1]); } g.stroke();
+    }
+    if (R() > .7) { const kt = R() * len, ko = wid * (.25 + R() * .5); for (let q = 4; q > 0; q--) { g.strokeStyle = `rgba(80,46,18,${.18 + q * .08})`; g.lineWidth = 1.3; g.beginPath(); const c = vert ? [x + ko, y + kt] : [x + kt, y + ko]; g.ellipse(c[0], c[1], vert ? q * 2.6 : q * 6, vert ? q * 6 : q * 2.6, 0, 0, 7); g.stroke(); } }
+  }
+  function boards(w, h, n, vert, hh, ss, ll, gap) {
+    const c = mkCanvas(w, h), g = c.getContext('2d'), s = (vert ? w : h) / n;
+    for (let i = 0; i < n; i++) { vert ? plank(g, i * s, 0, s, h, true, hh, ss, ll) : plank(g, 0, i * s, w, s, false, hh, ss, ll); g.fillStyle = `rgba(40,22,8,${gap})`; vert ? g.fillRect(i * s, 0, 4.5, h) : g.fillRect(0, i * s, w, 4.5); g.fillStyle = 'rgba(255,238,210,.16)'; vert ? g.fillRect(i * s + 3, 0, 1.5, h) : g.fillRect(0, i * s + 3, w, 1.5); }
+    return c;
+  }
+  const pineCv = boards(1024, 1024, 10, true, 37, 58, 68, .9);
+  const pineTex = texFrom(pineCv), pineBump = texFrom(grayOf(pineCv, l => l < 70 ? 0 : l), false), pineRough = texFrom(grayOf(pineCv, l => clamp(115 + (255 - l) * .55, 100, 230)), false);
+  const roofCv = (() => { const c = mkCanvas(512, 512), g = c.getContext('2d'); g.fillStyle = '#1F2022'; g.fillRect(0, 0, 512, 512); for (let i = 0; i < 9000; i++) { g.fillStyle = R() > .5 ? 'rgba(255,255,255,.04)' : 'rgba(0,0,0,.12)'; g.fillRect(R() * 512, R() * 512, 2, 2); } for (let x = 0; x < 512; x += 256) { g.fillStyle = 'rgba(0,0,0,.7)'; g.fillRect(x, 0, 6, 512); g.fillStyle = 'rgba(180,185,195,.35)'; g.fillRect(x + 6, 0, 2, 512); g.fillStyle = 'rgba(180,185,195,.14)'; g.fillRect(x + 128, 0, 1, 512); } return c; })();
+  const roofTex = texFrom(roofCv), roofBump = texFrom(grayOf(roofCv, l => l), false);
+  // 1024 parquet: staggered oak strips with bevelled joints
+  const floorCv = (() => {
+    const c = mkCanvas(1024, 1024), g = c.getContext('2d'), rows = 8, rh = 1024 / rows;
+    for (let r = 0; r < rows; r++) { let x = -R() * 600; while (x < 1024) { const len = 520 + R() * 420; plank(g, x, r * rh, len, rh, false, 24 + R() * 4, 44 + R() * 8, 36 + R() * 6);
+      g.fillStyle = 'rgba(12,5,0,.6)'; g.fillRect(x, r * rh, 3, rh); g.fillStyle = 'rgba(255,225,185,.16)'; g.fillRect(x + 3, r * rh, 2, rh); x += len; }
+      g.fillStyle = 'rgba(12,5,0,.62)'; g.fillRect(0, r * rh + rh - 3, 1024, 3); g.fillStyle = 'rgba(255,225,185,.2)'; g.fillRect(0, r * rh, 1024, 2); }
+    return c;
+  })();
+  const floorTex = texFrom(floorCv), floorBump = texFrom(grayOf(floorCv, l => 255 - l * 0.9), false), floorRough = texFrom(grayOf(floorCv, l => clamp(95 + (255 - l) * 0.5, 80, 190)), false);
+  const railCv = boards(1024, 1024, 12, true, 36, 46, 73, .75);
+  const railTex = texFrom(railCv), railBump = texFrom(grayOf(railCv, l => l), false);
+  const oakTex = texFrom(boards(512, 512, 3, false, 30, 50, 60, .3)), pineWoodTex = texFrom(boards(512, 512, 4, false, 32, 48, 52, .3)), walnutTex = texFrom(boards(512, 512, 3, false, 22, 36, 24, .35));
+  function weave(base) {
+    const c = mkCanvas(512, 512), g = c.getContext('2d'); g.fillStyle = base; g.fillRect(0, 0, 512, 512);
+    for (let y = 0; y < 512; y += 4) for (let x = 0; x < 512; x += 4) { g.fillStyle = ((x + y) / 4) % 2 ? 'rgba(255,250,240,.10)' : 'rgba(60,44,28,.10)'; g.fillRect(x, y, 4, 4); }
+    for (let i = 0; i < 9000; i++) { g.fillStyle = R() > .5 ? 'rgba(255,255,255,.07)' : 'rgba(40,28,14,.07)'; g.fillRect(R() * 512, R() * 512, 1 + R() * 3, 1); }
+    return c;
+  }
+  const fabCv = weave('hsl(36,17%,72%)'), fabCv2 = weave('hsl(32,22%,56%)');
+  const fabricTex = texFrom(fabCv), fabricBump = texFrom(grayOf(fabCv, l => l), false), fabric2Tex = texFrom(fabCv2);
+  [fabricTex, fabricBump, fabric2Tex].forEach(t => t.repeat.set(3, 3));
+  const plasterTex = canvasTex(256, 256, (g, w, h) => {
+    g.fillStyle = '#F3F0EA'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 26; i++) { const x = R() * w, y = R() * h, r = 30 + R() * 60, gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(${R() > .5 ? '255,250,240' : '205,196,182'},.16)`); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); }
+    const id = g.getImageData(0, 0, w, h), d = id.data;
+    for (let i = 0; i < d.length; i += 4) { const n = (R() - .5) * 16; d[i] += n; d[i + 1] += n; d[i + 2] += n; }
+    g.putImageData(id, 0, 0);
+  });
+  const tile2Tex = canvasTex(256, 256, (g, w, h) => {
+    g.fillStyle = '#C9C5BC'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) { const v = 200 + R() * 18; g.fillStyle = `rgb(${v},${v - 3},${v - 9})`; g.fillRect(i * 128 + 3, j * 128 + 3, 122, 122); }
+  });
+  const deckTex = canvasTex(256, 256, (g, w, h) => {
+    const rows = 6, rh = h / rows;
+    for (let r = 0; r < rows; r++) { const v = 22 + R() * 8; g.fillStyle = `rgb(${v},${v - 1},${v - 2})`; g.fillRect(0, r * rh, w, rh); g.fillStyle = '#080808'; g.fillRect(0, r * rh, w, 2); }
+  });
+  const tileTex = canvasTex(192, 192, (g, w, h) => {
+    g.fillStyle = '#D9D8D4'; g.fillRect(0, 0, w, h); g.strokeStyle = '#B8B6B0'; g.lineWidth = 3;
+    for (let i = 0; i <= 3; i++) { g.beginPath(); g.moveTo(i * w / 3, 0); g.lineTo(i * w / 3, h); g.stroke(); g.beginPath(); g.moveTo(0, i * h / 3); g.lineTo(w, i * h / 3); g.stroke(); }
+  });
+  const rugCv = (() => {
+    const c = mkCanvas(1024, 1024), g = c.getContext('2d'); g.fillStyle = '#EDE7DA'; g.fillRect(0, 0, 1024, 1024);
+    for (let y = 0; y < 1024; y += 3) { g.fillStyle = y % 6 ? 'rgba(80,60,40,.05)' : 'rgba(255,255,255,.08)'; g.fillRect(0, y, 1024, 1.5); }
+    for (let x = 0; x < 1024; x += 3) { g.fillStyle = x % 6 ? 'rgba(80,60,40,.04)' : 'rgba(255,255,255,.06)'; g.fillRect(x, 0, 1.5, 1024); }
+    g.strokeStyle = '#2b2623'; g.lineCap = 'round';
+    for (let i = 0; i < 26; i++) { g.lineWidth = 4 + R() * 6; g.beginPath(); g.moveTo(60 + R() * 900, 60 + R() * 900); g.lineTo(60 + R() * 900, 60 + R() * 900); g.stroke(); }
+    g.lineWidth = 16; g.strokeRect(34, 34, 956, 956); g.lineWidth = 5; g.strokeRect(70, 70, 884, 884);
+    for (let i = 0; i < 14000; i++) { g.fillStyle = R() > .5 ? 'rgba(255,255,255,.08)' : 'rgba(30,20,10,.08)'; g.fillRect(R() * 1024, R() * 1024, 2, 2); }
+    return c;
+  })();
+  const rugTex = texFrom(rugCv), rugBump = texFrom(grayOf(rugCv, l => l), false);
+  const grassTex = canvasTex(512, 512, (g, w, h) => {
+    g.fillStyle = '#d6d9cc'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 5200; i++) { const v = 170 + R() * 85 | 0; g.strokeStyle = `rgba(${v},${v + 6},${v - 20},${.25 + R() * .4})`; g.lineWidth = 1 + R(); const x = R() * w, y = R() * h; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (R() - .5) * 4, y - 3 - R() * 6); g.stroke(); }
+  });
+  grassTex.repeat.set(70, 70);
+  const plaidTex = canvasTex(64, 64, (g, w, h) => {
+    g.fillStyle = '#EFEAE0'; g.fillRect(0, 0, w, h); g.fillStyle = '#26211e';
+    for (let i = 0; i < 4; i++) { g.fillRect(i * 16, 0, 6, h); g.fillRect(0, i * 16, w, 6); }
+  });
+
+  const std = (o) => new THREE.MeshStandardMaterial(o);
+  const M = {
+    pine: std({ map: pineTex, bumpMap: pineBump, bumpScale: 2.6, roughnessMap: pineRough, roughness: 1 }),
+    roof: std({ map: roofTex, bumpMap: roofBump, bumpScale: 1.6, color: 0xffffff, roughness: .65, metalness: .4 }),
+    rail: std({ map: railTex, bumpMap: railBump, bumpScale: 1.4, roughness: .7 }),
+    plaster: std({ map: plasterTex, bumpMap: plasterTex, bumpScale: 0.35, roughness: .95 }),
+    floor: std({ map: floorTex, bumpMap: floorBump, bumpScale: 1.1, roughnessMap: floorRough, roughness: 1 }),
+    deck: std({ map: deckTex, roughness: .8 }),
+    tile: std({ map: tileTex, roughness: .35 }),
+    tile2: std({ map: tile2Tex, roughness: .3 }),
+    mirror: std({ color: 0xcfd9df, metalness: .95, roughness: .06 }),
+    wardrobe: std({ color: 0xE8E2D6, roughness: .6 }),
+    black: std({ color: 0x1F2022, roughness: .65, metalness: .4 }),
+    frame: std({ color: 0x1F2022, roughness: .65, metalness: .4 }),
+    wood: std({ map: oakTex, roughness: .55 }),
+    darkWood: std({ map: walnutTex, roughness: .5 }),
+    cabinet: std({ map: pineWoodTex, roughness: .55 }),
+    steel: std({ color: 0xB9BDC1, roughness: .35, metalness: .7 }),
+    white: std({ color: 0xF7F6F3, roughness: .5 }),
+    fabric: std({ map: fabricTex, bumpMap: fabricBump, bumpScale: 1.6, roughness: 1 }),
+    fabric2: std({ map: fabric2Tex, bumpMap: fabricBump, bumpScale: 1.6, roughness: 1 }),
+    rug: std({ map: rugTex, bumpMap: rugBump, bumpScale: 1.5, roughness: 1 }),
+    plaid: std({ map: plaidTex, roughness: .9 }),
+    rattan: std({ color: 0xA9855A, roughness: .9 }),
+    pot: std({ color: 0xF1EFEA, roughness: .6 }),
+    leaf: std({ color: 0x2F6B3A, roughness: .8 }),
+    counter: std({ color: 0xEDEBE6, roughness: .3 }),
+    copper: std({ color: 0xB87333, roughness: .35, metalness: .8 }),
+    red: std({ color: 0xB3261E, roughness: .5 }),
+    blue: std({ color: 0x2F5D9E, roughness: .5 }),
+    ground: std({ color: 0xffffff, roughness: 1 }),
+    gravel: std({ color: 0xBDB3A2, roughness: 1 }),
+    trunk: std({ color: 0x5a4430, roughness: 1 }),
+    pineLeaf: std({ color: 0x2c5a38, roughness: 1 }),
+    pineLeaf2: std({ color: 0x3f6f45, roughness: 1 }),
+    mount: std({ color: 0xffffff, roughness: 1, vertexColors: true }),
+    lamp: new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xFFE4B5, emissiveIntensity: 0, roughness: .4 }),
+    glass: new THREE.MeshPhysicalMaterial({ color: 0x7d95a3, transparent: true, opacity: .36, roughness: .02, metalness: 0, clearcoat: 1.0, clearcoatRoughness: .03, reflectivity: .9, envMapIntensity: 1.8, emissive: 0xffa24a, emissiveIntensity: 0, depthWrite: false }),
+    frost: new THREE.MeshPhysicalMaterial({ color: 0xE9EEF1, transparent: true, opacity: .75, roughness: .35, clearcoat: .6, emissive: 0xffa24a, emissiveIntensity: 0, depthWrite: false }),
+    shower: new THREE.MeshStandardMaterial({ color: 0xcfe6f2, transparent: true, opacity: .28, roughness: .05, depthWrite: false }),
+    tv: std({ color: 0x0c0c0e, roughness: .2, metalness: .3 }),
+  };
+
+  /* ---------- environment map (overcast forest sky + low sun, PMREM) ---------- */
+  try {
+    const pm = new THREE.PMREMGenerator(renderer), es = new THREE.Scene();
+    const face = (c, k = 1) => { const m = new THREE.MeshBasicMaterial({ side: THREE.BackSide }); m.color.setHex(c).multiplyScalar(k); return m; };
+    const box = new THREE.Mesh(new THREE.BoxGeometry(60, 60, 60), [face(0x9fb0a6), face(0x93a69a), face(0xd3e0ee, 1.7), face(0x4e4332), face(0xa5b4aa), face(0x8fa296)]); es.add(box);
+    const panel = (w, h, x, y, z, c, k) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })); m.material.color.setHex(c).multiplyScalar(k); m.position.set(x, y, z); m.lookAt(0, 0, 0); es.add(m); };
+    panel(10, 10, 24, 14, 12, 0xfff0d0, 14);   // low side sun
+    panel(26, 14, -10, 22, -18, 0xe8f0ff, 3.2); // bright cloud bank
+    scene.environment = pm.fromScene(es, 0.04).texture; pm.dispose();
+  } catch (err) { console.warn('env map skipped', err); }
+  const ENV_I = { ground: .12, gravel: .15, trunk: .1, pineLeaf: .2, pineLeaf2: .2, mount: .08, steel: 1.2, mirror: 1.6, tv: .9, floor: .5, plaster: .3, deck: .35, lamp: 0, roof: .9, black: .8, frame: .8 };
+  Object.keys(M).forEach(k => { if (M[k].isMeshStandardMaterial) M[k].userData.env = ENV_I[k] !== undefined ? ENV_I[k] : .5; });
+
+  /* ---------- geometry helpers ---------- */
+  const world = new THREE.Group(); scene.add(world);
+  const roof = new THREE.Group(); world.add(roof);
+
+  function worldUV(g, w, h, d) {
+    const uv = g.attributes.uv; const dims = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
+    for (let i = 0; i < uv.count; i++) { const f = Math.floor(i / 4); uv.setXY(i, uv.getX(i) * dims[f][0], uv.getY(i) * dims[f][1]); }
+    uv.needsUpdate = true;
+  }
+  function bx(w, h, d, mat, x, y, z, parent = world, shadow = true) {
+    const g = new THREE.BoxGeometry(w, h, d); worldUV(g, w, h, d);
+    const m = new THREE.Mesh(g, mat); m.position.set(x, y, z);
+    m.castShadow = shadow; m.receiveShadow = true; parent.add(m); return m;
+  }
+  function cyl(rt, rb, h, mat, x, y, z, seg = 20, parent = world) {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), mat);
+    m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; parent.add(m); return m;
+  }
+
+  // wall along an axis with rectangular openings; outer = +1 / -1 side that carries pine siding, 0 for interior
+  function wall(axis, c, a, b, t, ops, outer, parent = world) {
+    const list = ops.slice().sort((p, q) => p.a - q.a);
+    const piece = (s, e, ya, yb) => {
+      if (e - s < 1e-3 || yb - ya < 1e-3) return;
+      const len = e - s, hh = yb - ya, mid = (s + e) / 2, ym = FL + ya + hh / 2;
+      const g = axis === 'x' ? new THREE.BoxGeometry(len, hh, t) : new THREE.BoxGeometry(t, hh, len);
+      axis === 'x' ? worldUV(g, len, hh, t) : worldUV(g, t, hh, len);
+      const P = M.plaster;
+      const mats = axis === 'x' ? [P, P, P, P, outer === 1 ? M.pine : P, outer === -1 ? M.pine : P]
+                                : [outer === 1 ? M.pine : P, outer === -1 ? M.pine : P, P, P, P, P];
+      const m = new THREE.Mesh(g, mats);
+      axis === 'x' ? m.position.set(mid, ym, c) : m.position.set(c, ym, mid);
+      m.castShadow = true; m.receiveShadow = true; parent.add(m);
+    };
+    let cur = a;
+    list.forEach(o => { piece(cur, o.a, 0, WH); piece(o.a, o.b, 0, o.y0); piece(o.a, o.b, o.y1, WH); cur = o.b; });
+    piece(cur, b, 0, WH);
+  }
+  function windowUnit(axis, c, a, b, y0, y1, glass = M.glass, grid = true) {
+    const len = b - a, hh = y1 - y0, mid = (a + b) / 2, ym = FL + (y0 + y1) / 2, bw = 0.05, th = 0.08;
+    const add = (l, h, dl, dy, mat, d) => {
+      if (axis === 'x') bx(l, h, d, mat, mid + dl, ym + dy, c, world, false); else bx(d, h, l, mat, c, ym + dy, mid + dl, world, false);
+    };
+    add(len, hh, 0, 0, glass, 0.02);
+    add(len, bw, 0, hh / 2 - bw / 2, M.frame, th); add(len, bw, 0, -hh / 2 + bw / 2, M.frame, th);
+    add(bw, hh, -len / 2 + bw / 2, 0, M.frame, th); add(bw, hh, len / 2 - bw / 2, 0, M.frame, th);
+    if (grid) { const [cc, rr] = Array.isArray(grid) ? grid : [2, 2]; for (let i = 1; i < cc; i++) add(bw * .7, hh, -len / 2 + len * i / cc, 0, M.frame, th * .8); for (let j = 1; j < rr; j++) add(len, bw * .7, 0, -hh / 2 + hh * j / rr, M.frame, th * .8); }
+  }
+  function doorFrame(axis, c, a, b, h, t) {
+    const len = b - a, mid = (a + b) / 2, bw = 0.05;
+    const add = (l, hh, dl, y) => { if (axis === 'x') bx(l, hh, t + .02, M.frame, mid + dl, FL + y, c, world, false); else bx(t + .02, hh, l, M.frame, c, FL + y, mid + dl, world, false); };
+    add(bw, h, -len / 2 + bw / 2, h / 2); add(bw, h, len / 2 - bw / 2, h / 2); add(len, bw, 0, h - bw / 2);
+  }
+  function doorLeaf(x, z, w, mat, closedRot, openRot) {
+    const pivot = new THREE.Group(); pivot.position.set(x, FL + 1.02, z); pivot.rotation.y = closedRot;
+    const leaf = bx(w - 0.06, 2.0, 0.05, mat, (w - 0.06) / 2 + 0.03, 0, 0, pivot);
+    bx(0.03, 0.03, 0.1, M.steel, w - 0.14, -0.05, 0, pivot, false);
+    world.add(pivot); return { pivot, closedRot, openRot };
+  }
+  function plant(x, y, z, s, parent = world) {
+    const gr = new THREE.Group(); gr.position.set(x, y, z);
+    cyl(.2 * s, .15 * s, .36 * s, M.pot, 0, .18 * s, 0, 18, gr);
+    for (let i = 0; i < 9; i++) {
+      const a = i / 9 * Math.PI * 2, leaf = new THREE.Mesh(new THREE.ConeGeometry(.1 * s, .75 * s, 5), M.leaf);
+      leaf.position.set(Math.cos(a) * .1 * s, .72 * s, Math.sin(a) * .1 * s);
+      leaf.rotation.set(Math.sin(a) * .5, 0, -Math.cos(a) * .5); leaf.castShadow = true; gr.add(leaf);
+    }
+    parent.add(gr);
+  }
+
+  /* ---------- environment: cloudy sky, atmospheric fog, forest terrain ---------- */
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(300, 24, 16), new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false, fog: false,
+    uniforms: { top: { value: new THREE.Color(0x8fb0d0) }, bottom: { value: new THREE.Color(0xdce3ea) }, night: { value: 0 } },
+    vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+    fragmentShader: `uniform vec3 top; uniform vec3 bottom; uniform float night; varying vec3 vP;
+      float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float nz(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1.0, 0.0)), f.x), mix(h2(i + vec2(0.0, 1.0)), h2(i + vec2(1.0, 1.0)), f.x), f.y); }
+      float fbm(vec2 p){ float v = 0.0, a = 0.5; for (int i = 0; i < 5; i++) { v += a * nz(p); p *= 2.02; a *= 0.5; } return v; }
+      void main(){ vec3 d = normalize(vP); float h = d.y; vec3 c = mix(bottom, top, smoothstep(-0.02, 0.6, h));
+        vec2 cp = d.xz / max(d.y + 0.14, 0.07) * 1.1; float cl = smoothstep(0.42, 0.82, fbm(cp + 3.0)) * smoothstep(0.0, 0.25, h);
+        c = mix(c, mix(vec3(0.97, 0.98, 1.0), vec3(0.62, 0.66, 0.74), smoothstep(0.55, 0.85, fbm(cp * 1.7))), cl * 0.8 * (1.0 - night * 0.85));
+        vec3 q = floor(d * 170.0); float r = fract(sin(dot(q, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+        float st = step(0.9965, r) * night * smoothstep(0.12, 0.45, h); c += vec3(st) * (0.6 + 0.4 * fract(r * 91.7));
+        gl_FragColor = vec4(c, 1.0); }`,
+  }));
+  scene.add(sky);
+  scene.fog = new THREE.FogExp2(0xD8DEE9, 0.0062);
+
+  // terrain: flat around the house, gently rolling forest floor beyond
+  const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+  const groundH = (x, z) => { const d = Math.hypot(x - 0.3, z - 1.5); return smooth(12, 42, d) * (Math.sin(x * .07 + 1.3) * Math.cos(z * .06) * 1.6 + Math.sin(x * .17 + z * .13) * .55 + 0.9); };
+  { // forest-floor texture: dirt, moss, grass, dead needles, small stones
+    const fc = mkCanvas(1024, 1024), g = fc.getContext('2d'); g.fillStyle = '#5a4a33'; g.fillRect(0, 0, 1024, 1024);
+    ['#6b5a3e', '#4d5a30', '#7a8a45', '#3f4a2a', '#8a7650', '#566b36'].forEach(col => { for (let i = 0; i < 16; i++) { const x = R() * 1024, y = R() * 1024, r = 50 + R() * 130, gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, col + 'cc'); gr.addColorStop(1, col + '00'); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); } });
+    for (let i = 0; i < 9000; i++) { g.strokeStyle = `hsla(${68 + R() * 34},${34 + R() * 26}%,${22 + R() * 30}%,${.5 + R() * .4})`; g.lineWidth = 1 + R() * 1.4; const x = R() * 1024, y = R() * 1024, a = -1.57 + (R() - .5) * 1.2, l = 5 + R() * 13; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); }
+    for (let i = 0; i < 5000; i++) { g.strokeStyle = `hsla(${22 + R() * 10},${40 + R() * 20}%,${26 + R() * 14}%,.75)`; g.lineWidth = 1; const x = R() * 1024, y = R() * 1024, a = R() * 6.28, l = 6 + R() * 9; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); }
+    for (let i = 0; i < 70; i++) { const x = R() * 1024, y = R() * 1024, rx = 3 + R() * 7, v = 120 + R() * 70 | 0; g.fillStyle = `rgb(${v},${v - 4},${v - 10})`; g.beginPath(); g.ellipse(x, y, rx, rx * .7, R() * 3, 0, 7); g.fill(); g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(x + 2, y + 2, rx, rx * .6, R() * 3, 0, 7); g.fill(); }
+    const gt = texFrom(fc), gb = texFrom(grayOf(fc, l => l), false); gt.repeat.set(46, 46); gb.repeat.set(46, 46);
+    M.ground.map = gt; M.ground.bumpMap = gb; M.ground.bumpScale = 2.2; M.ground.needsUpdate = true;
+  }
+  const gGeo = new THREE.PlaneGeometry(340, 340, 110, 110); gGeo.rotateX(-Math.PI / 2);
+  { const p = gGeo.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, groundH(p.getX(i), p.getZ(i)) - 0.02); gGeo.computeVertexNormals(); }
+  const ground = new THREE.Mesh(gGeo, M.ground); ground.receiveShadow = true; world.add(ground);
+  const path = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 18), M.gravel);
+  path.rotation.x = -Math.PI / 2; path.position.set(2.0, 0.01, 16.2); path.receiveShadow = true; world.add(path);
+
+  // layered misty mountains with rocky / snowy tops (vertex-coloured, fogged by distance)
+  const mix3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+  [[-90, -80, 30, 46], [-40, -110, 36, 60], [30, -105, 40, 54], [95, -70, 34, 44], [-120, 10, 32, 40], [120, 30, 34, 42], [-60, 100, 30, 36], [70, 105, 32, 38],
+   [-30, -150, 62, 100], [60, -165, 72, 115], [-145, -60, 56, 84], [150, -45, 58, 88], [0, -185, 84, 125], [-170, 70, 50, 70], [170, 80, 52, 74]].forEach(([x, z, r, h]) => {
+    const cg = new THREE.ConeGeometry(r, h, 22, 9), pp = cg.attributes.position, col = new Float32Array(pp.count * 3), ph = R() * 9;
+    for (let i = 0; i < pp.count; i++) {
+      const vx = pp.getX(i), vy = pp.getY(i), vz = pp.getZ(i), t = vy / h + 0.5, k = (1 - t) * r * 0.16;
+      pp.setXYZ(i, vx + Math.sin(vz * .21 + vy * .3 + ph) * k + Math.sin(vz * .6 + ph) * k * .35, vy, vz + Math.cos(vx * .19 + vy * .27 + ph) * k + Math.cos(vx * .55) * k * .35);
+      const n = Math.sin(vx * .5 + vy * .4 + ph) * .5 + .5;
+      const c = t < .32 ? mix3([.20, .31, .25], [.30, .42, .34], t / .32) : t < .72 ? mix3([.40, .46, .50], [.55, .60, .66], n) : mix3([.62, .66, .72], [.93, .95, .97], clamp((t - .72) / .2, 0, 1));
+      col[i * 3] = c[0]; col[i * 3 + 1] = c[1]; col[i * 3 + 2] = c[2];
+    }
+    cg.setAttribute('color', new THREE.BufferAttribute(col, 3)); cg.computeVertexNormals();
+    const m = new THREE.Mesh(cg, M.mount); m.position.set(x, h / 2 - 3, z); m.rotation.y = R() * 3; world.add(m);
+  });
+
+  // ---- detailed spruce trees: merged drooping branch fans with needle texture ----
+  const needleTex = canvasTex(256, 256, (g, w, h) => {
+    g.fillStyle = '#2f4f33'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 3200; i++) { const x = R() * w, y = R() * h, a = R() * 6.28, l = 6 + R() * 11; g.strokeStyle = `hsla(${88 + R() * 45},${32 + R() * 28}%,${12 + R() * 28}%,.9)`; g.lineWidth = 1 + R() * 1.2; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); }
+  });
+  M.needle = std({ map: needleTex, bumpMap: needleTex, bumpScale: 2.2, roughness: .95, vertexColors: true, side: THREE.DoubleSide }); M.needle.userData.env = .2; M.needle.envMapIntensity = .2;
+  const mergeG = list => {
+    let n = 0; list.forEach(g => { n += g.attributes.position.count; });
+    const P = new Float32Array(n * 3), N = new Float32Array(n * 3), U = new Float32Array(n * 2), C = new Float32Array(n * 3); let o = 0;
+    list.forEach(g => { P.set(g.attributes.position.array, o * 3); N.set(g.attributes.normal.array, o * 3); U.set(g.attributes.uv.array, o * 2); C.set(g.attributes.color.array, o * 3); o += g.attributes.position.count; });
+    const r = new THREE.BufferGeometry(); r.setAttribute('position', new THREE.BufferAttribute(P, 3)); r.setAttribute('normal', new THREE.BufferAttribute(N, 3)); r.setAttribute('uv', new THREE.BufferAttribute(U, 2)); r.setAttribute('color', new THREE.BufferAttribute(C, 3)); return r;
+  };
+  const paint = (g, c) => { const a = new Float32Array(g.attributes.position.count * 3); for (let i = 0; i < a.length; i += 3) { a[i] = c.r; a[i + 1] = c.g; a[i + 2] = c.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
+  function spruceGeo(H, Rr, tiers) {
+    const parts = [], up = new V3(0, 1, 0), q = new THREE.Quaternion(), m4 = new THREE.Matrix4(), one = new V3(1, 1, 1), col = new THREE.Color();
+    for (let t = 0; t < tiers; t++) {
+      const f = t / (tiers - 1), y = 1.1 + f * (H - 1.9), rad = Rr * Math.pow(1 - f, 0.85) + 0.2, n = Math.max(5, Math.round(9 - f * 4)), off = R() * 6.28;
+      for (let k = 0; k < n; k++) {
+        const a = off + k / n * 6.283 + (R() - .5) * .5, droop = .38 + R() * .3 - f * .18, len = rad * (.85 + R() * .3);
+        const dir = new V3(Math.cos(a) * Math.cos(droop), .05 - Math.sin(droop), Math.sin(a) * Math.cos(droop)).normalize();
+        [[1, 1, 0], [.55, .62, .9], [.55, .62, -.9]].forEach(([wk, lk, sd]) => {
+          const L = len * lk, g = new THREE.ConeGeometry(L * 0.3, L, 5, 1, true).toNonIndexed(); g.translate(0, L / 2, 0);
+          const d2 = sd ? dir.clone().applyAxisAngle(up, sd) : dir, start = sd ? dir.clone().multiplyScalar(len * .4) : new V3();
+          q.setFromUnitVectors(up, d2); m4.compose(new V3(start.x, y + start.y, start.z), q, one); g.applyMatrix4(m4);
+          col.setHSL(.33 + (R() - .5) * .03, .33 + R() * .22, .13 + f * .05 + R() * .07 + (sd ? .02 : 0)); parts.push(paint(g, col));
+        });
+      }
+    }
+    const top = new THREE.ConeGeometry(.22, 1.5, 5, 1, true).toNonIndexed(); top.translate(0, H - 0.6, 0); col.setHSL(.33, .4, .2); parts.push(paint(top, col));
+    return mergeG(parts);
+  }
+  const VARS = [[7.5, 2.0, 11], [10, 2.6, 13], [12.5, 3.1, 15], [6, 1.7, 10], [9, 2.3, 12]].map(([H, Rr, T]) => ({ H, crown: spruceGeo(H, Rr, T), trunk: new THREE.CylinderGeometry(.1, .26, H * .62, 7) }));
+  for (let i = 0, placed = 0; i < 400 && placed < 100; i++) {
+    const a = R() * Math.PI * 2, r = 9 + Math.pow(R(), 1.25) * 58, x = Math.cos(a) * r + 0.3, z = Math.sin(a) * r + 1.5;
+    if (Math.abs(x) < 8.5 && z > -8.5 && z < 12) continue; if (Math.abs(x - 2) < 3 && z > 0) continue;
+    const v = VARS[(R() * VARS.length) | 0], s = .75 + R() * .95, y = groundH(x, z), gr = new THREE.Group(); gr.position.set(x, y - 0.1, z); gr.rotation.y = R() * 6.28; gr.scale.setScalar(s);
+    const tr = new THREE.Mesh(v.trunk, M.trunk); tr.position.y = v.H * .31; tr.castShadow = r < 34; gr.add(tr);
+    const cr = new THREE.Mesh(v.crown, M.needle); cr.castShadow = r < 34; cr.receiveShadow = true; gr.add(cr); world.add(gr); placed++;
+  }
+  // low undergrowth: crossed-quad grass tufts (one merged mesh) + a few stones
+  {
+    const bladeTex = canvasTex(128, 128, (g, w, h) => { for (let i = 0; i < 22; i++) { const x = 14 + R() * 100, hh = 50 + R() * 70, lean = (R() - .5) * 30; g.strokeStyle = `hsl(${72 + R() * 30},${40 + R() * 25}%,${30 + R() * 25}%)`; g.lineWidth = 2 + R() * 2.5; g.beginPath(); g.moveTo(x, h); g.quadraticCurveTo(x + lean * .3, h - hh * .6, x + lean, h - hh); g.stroke(); } });
+    M.tuft = new THREE.MeshStandardMaterial({ map: bladeTex, alphaTest: .45, side: THREE.DoubleSide, roughness: 1 }); M.tuft.userData.env = .1; M.tuft.envMapIntensity = .1;
+    const white = new THREE.Color(1, 1, 1), list = [];
+    for (let i = 0, n = 0; i < 1400 && n < 650; i++) {
+      const a = R() * 6.28, r = 3 + Math.pow(R(), 1.1) * 42, x = Math.cos(a) * r + 0.3, z = Math.sin(a) * r + 1.5;
+      if (x > -6.5 && x < 6.8 && z > -6.5 && z < 9.5) continue; if (Math.abs(x - 2) < 1.7 && z > 0) continue;
+      const w = .5 + R() * .7, hh = .35 + R() * .5, y = groundH(x, z), ry = R() * 3.14;
+      for (let k = 0; k < 2; k++) { const g = new THREE.PlaneGeometry(w, hh).toNonIndexed(); g.translate(0, hh / 2, 0); g.rotateY(ry + k * 1.57); g.translate(x, y, z); list.push(paint(g, white)); }
+      n++;
+    }
+    const tm = new THREE.Mesh(mergeG(list), M.tuft); tm.receiveShadow = true; world.add(tm);
+    M.rock = std({ color: 0x8a8782, roughness: 1, flatShading: true }); M.rock.userData.env = .15;
+    for (let i = 0; i < 46; i++) { const a = R() * 6.28, r = 6 + R() * 30, x = Math.cos(a) * r, z = Math.sin(a) * r + 1.5; if (x > -6.5 && x < 6.8 && z > -6.5 && z < 9.5) continue; const s = .12 + R() * .35, m = new THREE.Mesh(new THREE.IcosahedronGeometry(s, 0), M.rock); m.scale.set(1, .6, 1.1); m.position.set(x, groundH(x, z) + s * .2, z); m.rotation.y = R() * 6; m.castShadow = true; m.receiveShadow = true; world.add(m); }
+  }
+
+  /* ---------- lights ---------- */
+  const hemi = new THREE.HemisphereLight(0xdfeeff, 0x8a7a5a, .8); scene.add(hemi);
+  const amb = new THREE.AmbientLight(0xffffff, .35); scene.add(amb);
+  const sun = new THREE.DirectionalLight(0xfff1d6, 1.0); sun.position.set(18, 11, 9); sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048); const sc = sun.shadow.camera; sc.left = -14; sc.right = 14; sc.top = 14; sc.bottom = -14; sc.near = 1; sc.far = 70;
+  sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03; scene.add(sun);
+  const LAMPS = { L: [-2.0, 1.8], K: [2.5, -2.0], B: [-2.2, -2.0], BA: [0.25, -2.5], TE: [2.6, 0.4], H: [2.8, 2.8] };
+  const points = [];
+  const addLight = (x, y, z, m = 1, dist = 9) => { const l = new THREE.PointLight(0xFFE4B5, 0, dist, 1.6); l.position.set(x, y, z); l.userData.m = m; scene.add(l); points.push(l); return l; };
+  Object.values(LAMPS).forEach(p => addLight(p[0], FL + 2.3, p[1]));
+  addLight(1.2, 2.8, 5.3, 1.6, 11);      // terrace
+  addLight(2.45, FL + 1.9, 4.5, 1.1, 6);   // front door sconce
+  addLight(-3.45, FL + 1.5, 1.0, 0.9, 5); // living floor lamp
+
+  /* ---------- house: floor slabs, piles, terrace deck ---------- */
+  const slabMats = [M.black, M.black, M.floor, M.black, M.black, M.black];
+  const deckMats = [M.black, M.black, M.deck, M.black, M.black, M.black];
+  const slab = (w, d, x, z, mats) => { const g = new THREE.BoxGeometry(w, 0.3, d); worldUV(g, w, 0.3, d); const m = new THREE.Mesh(g, mats); m.position.set(x, FL - 0.15, z); m.receiveShadow = true; m.castShadow = true; world.add(m); };
+  slab(8, 8, 0, 0, slabMats); slab(5.6, 2.5, 1.2, 5.25, deckMats);
+  [[-3.8, -3.8], [0, -3.8], [3.8, -3.8], [-3.8, 0], [3.8, 0], [-3.8, 3.8], [0, 3.8], [3.8, 3.8], [-1.4, 6.3], [1.2, 6.3], [3.8, 6.3]].forEach(p => bx(.22, .14, .22, M.black, p[0], .07, p[1]));
+  bx(1.68, 0.006, 2.44, M.tile, 0.245, FL + 0.003, -2.58, world, false); // bathroom tile
+
+  /* ---------- exterior walls (8 x 8 m, walls centred on +-3.9) ---------- */
+  const WT = 0.2, WC = 3.9;
+  // north: bedroom window + kitchen window above the sink
+  wall('x', -WC, -4, 4, WT, [{ a: -3.3, b: -1.9, y0: 1.0, y1: 2.2 }], -1);
+  // west: plain
+  wall('z', -WC, -4, 4, WT, [{ a: 3.15, b: 3.75, y0: 0.5, y1: 2.3 }], -1);
+  windowUnit('z', -WC, 3.15, 3.75, 0.5, 2.3, M.glass, [2, 4]);
+  // east: one window beside the high-stool table
+  wall('z', WC, -4, 4, WT, [{ a: 0.5, b: 1.6, y0: 0.6, y1: 2.3 }], 1);
+  // south (front): living room 1 window, 2 big windows facing the terrace, entrance door at the far right
+  wall('x', WC, -4, 4, WT, [{ a: -3.1, b: -2.3, y0: 0.6, y1: 2.3 }, { a: -0.85, b: 0.25, y0: 0.7, y1: 2.2 }, { a: 0.45, b: 1.55, y0: 0.7, y1: 2.2 }, { a: 2.75, b: 3.65, y0: 0, y1: 2.1 }], 1);
+  windowUnit('x', -WC, -3.3, -1.9, 1.0, 2.2, M.glass, [3, 2]);
+  windowUnit('z', WC, 0.5, 1.6, 0.6, 2.3, M.glass, [2, 3]);
+  windowUnit('x', WC, -3.1, -2.3, 0.6, 2.3, M.glass, [2, 4]);
+  windowUnit('x', WC, -0.85, 0.25, 0.7, 2.2, M.glass, [2, 3]); windowUnit('x', WC, 0.45, 1.55, 0.7, 2.2, M.glass, [2, 3]);
+  doorFrame('x', WC, 2.75, 3.65, 2.1, WT);
+  const frontDoor = doorLeaf(3.65, WC + 0.02, 0.9, std({ color: 0x1F2022, roughness: .6, metalness: .4 }), Math.PI, Math.PI - 1.75);
+  [-0.55, -0.25, 0.05, 0.35, 0.65].forEach(y => bx(0.8, 0.012, 0.012, M.frame, 0.45, y - 0.1, 0.03, frontDoor.pivot, false));
+  bx(0.24, WH, 0.22, M.black, 3.9, FL + WH / 2, -3.9);
+  cyl(.05, .05, WH, M.black, 4.06, FL + WH / 2, 4.02, 10);
+
+  /* ---------- interior walls (match the plan) ---------- */
+  const IT = 0.12;
+  wall('x', -0.4, -3.8, -0.61, IT, [{ a: -2.0, b: -1.1, y0: 0, y1: 2.05 }], 0);   // bedroom south wall + door
+  wall('z', -0.67, -3.8, -0.4, IT, [], 0);                                       // bedroom east / bathroom west
+  wall('z', 1.16, -3.8, -1.3, IT, [], 0);                                        // bathroom east
+  wall('x', -1.3, -0.67, 1.16, IT, [{ a: -0.1, b: 0.8, y0: 0, y1: 2.05 }], 0);   // bathroom south + door
+  wall('x', 1.65, 1.76, 3.8, IT, [], 0);                                         // hall north (behind the high-stool table)
+  wall('z', 1.76, 1.65, 3.8, IT, [{ a: 1.85, b: 2.75, y0: 0, y1: 2.05 }], 0);    // hall west + door
+  doorFrame('x', -0.4, -2.0, -1.1, 2.05, IT); doorFrame('x', -1.3, -0.1, 0.8, 2.05, IT); doorFrame('z', 1.76, 1.85, 2.75, 2.05, IT);
+  const bedDoor = doorLeaf(-1.1, -0.4, 0.9, M.white, Math.PI, Math.PI - 1.4);
+  const bathDoor = doorLeaf(0.8, -1.3, 0.9, M.white, Math.PI, Math.PI + 1.4);
+  const hallDoor = doorLeaf(1.76, 2.75, 0.9, M.white, Math.PI / 2, Math.PI / 2 + 1.5);
+  [bedDoor, bathDoor, hallDoor].forEach(d => { d.pivot.rotation.y = d.openRot; });
+  bx(7.6, 0.08, 0.02, M.white, 0, FL + 0.04, -3.79, world, false); bx(0.02, 0.08, 7.6, M.white, -3.79, FL + 0.04, 0, world, false);
+
+  /* ---------- roof (lifts in cutaway) ---------- */
+  bx(8.4, 0.24, 8.4, M.roof, 0, CEIL + 0.12, 0, roof);
+  bx(7.6, 0.04, 7.6, M.plaster, 0, CEIL - 0.02, 0, roof, false);
+  Object.values(LAMPS).forEach(p => { const l = cyl(.07, .07, .03, M.lamp, p[0], CEIL - 0.05, p[1], 16, roof); l.castShadow = false; });
+  // recessed ceiling spotlights (small warm discs with a dark trim) + modern pendant lamps
+  {
+    const trimG = new THREE.CylinderGeometry(.085, .085, .02, 20), spotG = new THREE.CylinderGeometry(.062, .062, .02, 20);
+    [[-3.0, 0.8], [-1.5, 0.8], [0.0, 0.8], [-3.0, 2.0], [-1.0, 2.9], [0.2, 2.9], [-3.0, 3.2],
+     [1.8, -3.0], [3.0, -3.0], [1.8, -1.6], [3.0, -1.6], [2.4, -0.4],
+     [2.4, 2.3], [3.2, 2.3], [-3.0, -3.2], [-1.7, -3.2], [-3.0, -1.6], [-1.7, -1.6],
+     [0.1, -3.0], [0.8, -3.0], [0.1, -2.0], [0.8, -2.0], [-1.4, 0.0], [0.4, -0.8]].forEach(([x, z]) => {
+      const t = new THREE.Mesh(trimG, M.frame); t.position.set(x, CEIL - 0.045, z); roof.add(t);
+      const s = new THREE.Mesh(spotG, M.lamp); s.position.set(x, CEIL - 0.058, z); roof.add(s);
+    });
+  }
+  const PEND = [[2.35, 0.95, 0.9], [3.2, 0.95, 0.9], [-2.0, 2.35, 1.0]];
+  PEND.forEach(([x, z, drop], i) => {
+    const big = i === 2, r = big ? 0.36 : 0.17;
+    cyl(.004, .004, drop, M.black, x, CEIL - drop / 2, z, 6, roof);
+    const sh = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.35, r, big ? .24 : .22, 28, 1, true), new THREE.MeshStandardMaterial({ color: big ? 0xC9A57B : 0x1b1917, side: THREE.DoubleSide, roughness: big ? .85 : .35, metalness: big ? 0 : .5 }));
+    sh.position.set(x, CEIL - drop - 0.1, z); sh.castShadow = true; roof.add(sh);
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(r * 0.38, 14, 10), M.lamp); bulb.position.set(x, CEIL - drop - 0.12, z); roof.add(bulb);
+  });
+
+
+  /* ---------- terrace: 2500 mm deep, right side of the front ---------- */
+  {
+    const tx0 = -1.6, tx1 = 4.0, tz0 = 4.0, tz1 = 6.5, w = tx1 - tx0, d = tz1 - tz0 + 0.15, cx = (tx0 + tx1) / 2;
+    // two black steps at the front
+    [[0.27, 6.65], [0.13, 6.95]].forEach(([top, z]) => { bx(3.8, 0.05, 0.3, M.black, 2.0, top - 0.025, z); [0.1, 3.9].forEach(x => bx(0.06, top, 0.3, M.darkWood, x, top / 2, z, world, false)); });
+    // posts: front-middle + right-front corner
+    [[-1.52, 6.43], [1.2, 6.43], [3.93, 6.43]].forEach(p => bx(.15, WH, .15, M.wood, p[0], FL + WH / 2, p[1]));
+    bx(0.09, 0.52, d, M.pine, tx0 - 0.04, CEIL - 0.3, (tz0 + tz1) / 2 + 0.07); bx(0.16, 0.06, d, M.black, tx0 - 0.04, CEIL - 0.02, (tz0 + tz1) / 2 + 0.07);
+    // pergola: pine fascia, black cap, black slats running front to back
+    bx(w + 0.1, 0.52, 0.09, M.pine, cx, CEIL - 0.3, tz1 + 0.04);
+    bx(w + 0.1, 0.06, 0.16, M.black, cx, CEIL - 0.02, tz1 + 0.04);
+    bx(0.1, 0.06, d, M.black, tx1 + 0.02, CEIL - 0.02, (tz0 + tz1) / 2 + 0.05);
+    for (let x = tx0 + 0.15; x < tx1 - 0.05; x += 0.3) bx(0.1, 0.18, d, M.black, x, CEIL - 0.11, (tz0 + tz1) / 2 + 0.07, world, true);
+    // horizontal-louver privacy wall on the right side, floor to ceiling
+    bx(0.05, 2.35, 2.45, M.black, 3.92, FL + 1.18, 5.22, world, false);
+    for (let y = 0.08; y < 2.7; y += 0.13) bx(0.1, 0.07, 2.45, M.pine, 3.98, FL + y, 5.22);
+    // furniture: 2 plaid lounge chairs on the left, small round table, green plant
+    [[-0.8, 4.7, -0.36], [0.6, 4.7, -2.68]].forEach(([x, z, rot]) => {
+      const gr = new THREE.Group(); gr.position.set(x, FL, z); gr.rotation.y = rot;
+      cyl(.3, .26, .1, M.plaid, 0, .42, 0, 20, gr);
+      [[.2, .2], [-.2, .2], [.2, -.2], [-.2, -.2]].forEach(q => cyl(.02, .02, .42, M.black, q[0], .21, q[1], 6, gr));
+      const back = new THREE.Mesh(new THREE.CylinderGeometry(.32, .3, .55, 20, 1, true, Math.PI * 0.75, Math.PI * 1.5), new THREE.MeshStandardMaterial({ map: plaidTex, side: THREE.DoubleSide, roughness: .9 }));
+      back.position.set(0, .72, 0); back.castShadow = true; gr.add(back); world.add(gr);
+    });
+    cyl(.32, .32, .04, M.wood, 0.0, FL + 0.48, 5.0, 22); cyl(.04, .04, .46, M.black, 0.0, FL + 0.24, 5.0, 8);
+    plant(-1.1, FL, 6.05, 1.35);
+  }
+
+  /* ---------- living room (front-left, TV on the west wall) ---------- */
+  bx(1.6, 0.012, 1.5, M.rug, -2.0, FL + 0.008, 2.35, world, false);
+  { // sofa faces west (toward the TV), back on the east side
+    bx(0.8, 0.4, 2.1, M.fabric, -0.8, FL + 0.28, 2.15); bx(0.22, 0.5, 2.1, M.fabric, -0.4, FL + 0.7, 2.15);
+    bx(0.8, 0.3, 0.2, M.fabric, -0.8, FL + 0.5, 1.2); bx(0.8, 0.3, 0.2, M.fabric, -0.8, FL + 0.5, 3.1);
+    [[-0.55, 1.65], [-0.55, 2.7]].forEach(q => bx(0.2, 0.38, 0.5, M.fabric2, q[0], FL + 0.68, q[1], world, false));
+    [[-1.1, 1.15], [-1.1, 3.15], [-0.35, 1.15], [-0.35, 3.15]].forEach(q => bx(0.06, 0.1, 0.06, M.black, q[0], FL + 0.05, q[1], world, false));
+  }
+  bx(0.4, 0.46, 1.9, M.darkWood, -3.55, FL + 0.23, 2.2); bx(0.06, 0.7, 1.25, M.tv, -3.76, FL + 1.3, 2.2);
+  [[-3.5, 1.7, .34, .44], [-3.15, 1.72, .26, .34], [-3.35, 1.3, .3, .3], [-3.7, 1.35, .22, .3]].forEach(([x, y, w, h]) => {
+    bx(w, h, 0.03, M.black, x, FL + y, -0.33, world, false); bx(w - 0.06, h - 0.06, 0.035, M.white, x, FL + y, -0.335, world, false);
+  });
+  plant(-3.45, FL, 0.15, 1.2);
+  { // arc floor lamp in the south-west corner
+    cyl(.2, .22, .03, M.black, -3.45, FL + 0.015, 1.0, 24); cyl(.014, .014, 1.55, M.black, -3.45, FL + 0.8, 1.0, 8);
+    const sh = new THREE.Mesh(new THREE.CylinderGeometry(.14, .26, .34, 24, 1, true), new THREE.MeshStandardMaterial({ color: 0xF3E6CF, emissive: 0xffc27a, emissiveIntensity: 0, side: THREE.DoubleSide, roughness: .9 }));
+    sh.position.set(-3.45, FL + 1.62, 1.0); world.add(sh); M.shade = sh.material;
+  }
+
+  /* ---------- entrance hall (front-right) ---------- */
+  bx(0.9, 0.012, 0.6, M.frame, 3.2, FL + 0.008, 3.55, world, false);
+  bx(0.3, 0.45, 1.0, M.wood, 3.6, FL + 0.22, 2.3); bx(0.04, 0.06, 0.9, M.black, 3.77, FL + 1.6, 2.3, world, false);
+
+  /* ---------- kitchen (back-right, L-shaped along north + east walls) ---------- */
+  bx(0.7, 1.85, 0.7, M.steel, 1.6, FL + 0.925, -3.45);                                  // fridge, left of the sink
+  bx(1.8, 0.9, 0.6, M.cabinet, 2.9, FL + 0.45, -3.5); bx(1.8, 0.04, 0.64, M.counter, 2.9, FL + 0.92, -3.48);
+  bx(0.6, 0.9, 2.65, M.cabinet, 3.5, FL + 0.45, -1.875); bx(0.64, 0.04, 2.65, M.counter, 3.48, FL + 0.92, -1.875);
+  bx(0.5, 0.7, 0.34, M.cabinet, 3.55, FL + 1.75, -3.63);
+  bx(0.62, 0.02, 0.45, M.steel, 2.6, FL + 0.945, -3.5); cyl(.02, .02, .3, M.steel, 2.6, FL + 1.1, -3.72, 8);   // sink under the window
+  bx(0.52, 0.015, 0.58, M.frame, 3.45, FL + 0.945, -1.95);                                                  // hob on the east counter
+  [[-.14, -.14], [.14, -.14], [-.14, .14], [.14, .14]].forEach(q => cyl(.09, .09, .012, M.black, 3.45 + q[0], FL + 0.96, -1.95 + q[1], 16));
+  bx(1.8, 0.6, 0.02, M.tile, 2.9, FL + 1.25, -3.79, world, false); bx(0.02, 0.6, 2.65, M.tile, 3.79, FL + 1.25, -1.875, world, false);
+
+  /* ---------- high-stool table zone ("Техникийн хэсэг"), north of the hall ---------- */
+  bx(1.5, 0.95, 0.5, M.wood, 2.8, FL + 0.48, 1.35); bx(1.65, 0.05, 0.58, M.counter, 2.8, FL + 1.0, 1.33);
+  cyl(.1, .08, .06, M.black, 2.8, FL + 1.05, 1.33, 16);
+  [[2.35, 0.7], [3.2, 0.7]].forEach(([x, z]) => {
+    cyl(.19, .19, .05, M.darkWood, x, FL + 0.75, z, 20);
+    [[.1, .1], [-.1, .1], [.1, -.1], [-.1, -.1]].forEach(q => cyl(.015, .015, .75, M.black, x + q[0], FL + 0.375, z + q[1], 6));
+    cyl(.14, .14, .015, M.black, x, FL + 0.32, z, 14);
+  });
+
+  /* ---------- bedroom (north-west, bed against the north wall) ---------- */
+  bx(1.9, 0.9, 0.08, M.darkWood, -2.55, FL + 0.7, -3.76);
+  bx(1.7, 0.35, 2.05, M.darkWood, -2.55, FL + 0.18, -2.7);
+  bx(1.65, 0.22, 1.98, M.white, -2.55, FL + 0.46, -2.7);
+  bx(1.67, 0.07, 1.1, M.fabric2, -2.55, FL + 0.6, -2.25);
+  bx(0.65, 0.13, 0.38, M.white, -2.95, FL + 0.62, -3.5); bx(0.65, 0.13, 0.38, M.white, -2.15, FL + 0.62, -3.5);
+  bx(0.35, 0.5, 0.4, M.wood, -3.6, FL + 0.25, -3.55); bx(0.35, 0.5, 0.4, M.wood, -1.5, FL + 0.25, -3.55);
+  cyl(.1, .13, .03, M.lamp, -3.6, FL + 0.52, -3.55, 12); cyl(.1, .13, .03, M.lamp, -1.5, FL + 0.52, -3.55, 12);
+  bx(2.4, 0.012, 1.6, M.rug, -2.55, FL + 0.007, -1.75, world, false);
+  bx(0.5, 2.1, 1.5, M.wardrobe, -0.98, FL + 1.05, -2.95);                                 // wardrobe on the east wall
+  [-0.37, 0.37].forEach(dz => bx(0.02, 1.96, 0.72, M.plaster, -1.235, FL + 1.05, -2.95 + dz, world, false));
+  bx(0.015, 2.0, 0.012, M.black, -1.233, FL + 1.05, -2.95, world, false); [-0.07, 0.07].forEach(dz => bx(0.03, 0.4, 0.02, M.steel, -1.24, FL + 1.1, -2.95 + dz, world, false));
+
+  /* ---------- bathroom (between bedroom and kitchen) ---------- */
+  cyl(.28, .28, 1.5, M.white, -0.28, FL + 0.75, -3.42, 24); cyl(.29, .29, .05, M.steel, -0.28, FL + 1.52, -3.42, 24);   // boiler
+  bx(0.2, 0.4, 0.36, M.white, 0.98, FL + 0.55, -2.65); { const b = cyl(.18, .14, .4, M.white, 0.72, FL + 0.2, -2.65, 20); b.scale.set(1.35, 1, 1); }   // toilet
+  bx(0.6, 0.85, 0.6, M.white, 0.78, FL + 0.425, -1.8); { const c = cyl(.17, .17, .03, M.steel, 0.47, FL + 0.45, -1.8, 20); c.rotation.z = Math.PI / 2; }    // washing machine
+  bx(0.4, 0.8, 0.7, M.wood, -0.4, FL + 0.4, -2.15); bx(0.42, 0.04, 0.72, M.counter, -0.39, FL + 0.82, -2.15); cyl(.15, .12, .06, M.white, -0.39, FL + 0.86, -2.15, 20);   // vanity
+  cyl(.015, .015, .22, M.steel, -0.55, FL + 0.95, -2.15, 8);
+  bx(0.02, 0.84, 0.64, M.black, -0.58, FL + 1.58, -2.15, world, false); bx(0.025, 0.78, 0.58, M.mirror, -0.575, FL + 1.58, -2.15, world, false);
+  bx(0.8, 0.06, 0.9, M.white, 0.7, FL + 0.03, -3.35);                                      // shower tray, NE corner
+  bx(0.8, 1.92, 0.015, M.shower, 0.7, FL + 1.0, -2.9, world, false); bx(0.015, 1.92, 0.9, M.shower, 0.3, FL + 1.0, -3.35, world, false);
+  bx(0.84, 0.03, 0.04, M.steel, 0.7, FL + 1.97, -2.9, world, false); bx(0.04, 0.03, 0.94, M.steel, 0.3, FL + 1.97, -3.35, world, false);
+  bx(0.03, 1.94, 0.04, M.steel, 0.3, FL + 1.0, -2.9, world, false); cyl(.012, .012, .3, M.steel, 0.55, FL + 1.0, -2.88, 8).rotation.z = Math.PI / 2;
+  cyl(.015, .015, 1.0, M.steel, 1.04, FL + 1.5, -3.72, 8); cyl(.09, .09, .02, M.steel, 0.9, FL + 2.05, -3.72, 14);
+
+  /* ---------- baked ambient occlusion: contact shadows under furniture + dark corners along walls ---------- */
+  {
+    const blobTex = canvasTex(128, 128, (g, w, h) => { const gr = g.createRadialGradient(64, 64, 8, 64, 64, 64); gr.addColorStop(0, 'rgba(0,0,0,.55)'); gr.addColorStop(.6, 'rgba(0,0,0,.22)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); });
+    const edgeTex = canvasTex(8, 128, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(0,0,0,.5)'); gr.addColorStop(.35, 'rgba(0,0,0,.14)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); });
+    [blobTex, edgeTex].forEach(t => { t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; });
+    const mk = t => new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2 });
+    const blobMat = mk(blobTex), edgeMat = mk(edgeTex); M.aoBlob = blobMat; M.aoEdge = edgeMat;
+    const ao = (x, z, w, d, y = FL) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), blobMat); m.rotation.x = -Math.PI / 2; m.position.set(x, y + 0.006, z); m.renderOrder = 2; world.add(m); };
+    [[-0.8, 2.15, 1.5, 2.7], [-3.55, 2.2, 0.9, 2.3], [-2.55, -2.7, 2.5, 2.7], [-0.98, -2.95, 1.0, 1.9], [-3.6, -3.55, .7, .7], [-1.5, -3.55, .7, .7],
+     [1.6, -3.45, 1.0, 1.0], [2.9, -3.5, 2.3, 0.9], [3.5, -1.9, 0.9, 3.0], [2.8, 1.35, 2.0, 0.9], [2.35, 0.7, .6, .6], [3.2, 0.7, .6, .6], [3.6, 2.3, .6, 1.3],
+     [-0.28, -3.42, .9, .9], [0.78, -1.8, .9, .9], [0.85, -2.65, .8, .7], [-0.4, -2.15, .8, 1.0], [0.7, -3.35, 1.0, 1.1],
+     [-0.8, 4.7, .9, .9], [0.6, 4.7, .9, .9], [0.0, 5.0, .9, .9], [-1.1, 6.05, .8, .8], [-3.45, 0.15, .6, .6]].forEach(a => ao(...a));
+    const strip = (x, z, len, rotY) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(len, 0.7), edgeMat); m.rotation.order = 'YXZ'; m.rotation.set(-Math.PI / 2, rotY, 0); m.position.set(x, FL + 0.007, z); m.renderOrder = 2; world.add(m); };
+    strip(0, -3.8 + 0.35, 7.6, 0); strip(0, 3.8 - 0.35, 7.6, Math.PI); strip(-3.8 + 0.35, 0, 7.6, Math.PI / 2); strip(3.8 - 0.35, 0, 7.6, -Math.PI / 2);
+    strip(-2.15, -0.4 + 0.35, 3.3, 0); strip(-2.15, -0.4 - 0.35, 3.3, Math.PI);  // both sides of the bedroom wall
+    strip(0.25, -3.8 + 0.35, 1.7, 0);
+  }
+
+  /* ---------- evening effects: halos, light spill, terrace fixtures, moon ---------- */
+  const glowTex = canvasTex(128, 128, (g, w, h) => { const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(255,196,120,1)'); gr.addColorStop(.35, 'rgba(255,160,70,.35)'); gr.addColorStop(1, 'rgba(255,140,50,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); });
+  glowTex.wrapS = glowTex.wrapT = THREE.ClampToEdgeWrapping;
+  const spillMat = new THREE.MeshBasicMaterial({ map: glowTex, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+  const haloMat = new THREE.SpriteMaterial({ map: glowTex, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: true, toneMapped: false });
+  [[1.2, 5.4, 5.2, 2.6, FL], [2.0, 8.2, 4.0, 2.4, 0], [5.4, 1.05, 2.8, 2.6, 0], [-2.6, 5.4, 2.6, 2.2, 0], [-2.6, -5.2, 3.0, 2.4, 0], [-5.4, 3.45, 2.4, 2.2, 0], [2.6, 5.3, 2.6, 2.4, 0]].forEach(([x, z, w, d, y]) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), spillMat); m.rotation.x = -Math.PI / 2; m.position.set(x, y + 0.014, z); m.renderOrder = 3; scene.add(m);
+  });
+  const halo = (x, y, z, sz, parent = scene) => { const sp = new THREE.Sprite(haloMat); sp.position.set(x, y, z); sp.scale.set(sz, sz, 1); sp.renderOrder = 5; parent.add(sp); };
+  Object.values(LAMPS).forEach(q => halo(q[0], CEIL - 0.3, q[1], 1.7, roof));
+  PEND.forEach(([x, z, drop]) => halo(x, CEIL - drop - 0.2, z, 1.4, roof));
+  [[0.4, 5.3], [2.6, 5.3]].forEach(([x, z]) => { cyl(.004, .004, 0.8, M.black, x, CEIL - 0.5, z, 6); const gl = new THREE.Mesh(new THREE.SphereGeometry(.12, 16, 12), M.lamp); gl.position.set(x, FL + 1.95, z); world.add(gl); halo(x, FL + 1.95, z, 1.5); });
+  bx(0.1, 0.24, 0.08, M.black, 2.45, FL + 1.85, 4.04, world, false); { const l = cyl(.035, .035, .16, M.lamp, 2.45, FL + 1.85, 4.1, 10); l.castShadow = false; } halo(2.45, FL + 1.85, 4.14, 1.0);
+  const moon = new THREE.Mesh(new THREE.SphereGeometry(7, 20, 14), new THREE.MeshBasicMaterial({ color: 0xfff3d6, transparent: true, fog: false, toneMapped: false })); moon.position.set(-150, 120, -170); moon.visible = false; scene.add(moon);
+  const moonGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xcfd8ff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false })); moonGlow.position.copy(moon.position); moonGlow.scale.set(70, 70, 1); moonGlow.visible = false; scene.add(moonGlow);
+
+  /* ---------- hotspots, arrows, markers ---------- */
+  const hs = new THREE.Group(); scene.add(hs);
+  const markers = new THREE.Group(); scene.add(markers);
+  let pickables = [];
+  const ringMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .95, depthWrite: false, toneMapped: false });
+  const discMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .38, depthWrite: false, toneMapped: false });
+  const hitMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
+  const glowMat = new THREE.MeshBasicMaterial({ color: 0xFFC46B, transparent: true, opacity: .2, depthWrite: false, toneMapped: false });
+  const arrowMat = new THREE.MeshBasicMaterial({ color: 0xF59E0B, transparent: true, opacity: .95, toneMapped: false });
+  const ringGeo = new THREE.RingGeometry(0.15, 0.2, 48).rotateX(-Math.PI / 2);
+  const glowGeo = new THREE.RingGeometry(0.25, 0.3, 48).rotateX(-Math.PI / 2);
+  const discGeo = new THREE.CircleGeometry(0.15, 32).rotateX(-Math.PI / 2);
+  const hitGeo = new THREE.CircleGeometry(0.5, 20).rotateX(-Math.PI / 2);
+  const arrowGeo = (() => {
+    const s = new THREE.Shape(); s.moveTo(0, 0.32); s.lineTo(0.3, -0.06); s.lineTo(0.15, -0.12); s.lineTo(0, 0.07); s.lineTo(-0.15, -0.12); s.lineTo(-0.3, -0.06); s.closePath();
+    const g = new THREE.ExtrudeGeometry(s, { depth: 0.05, bevelEnabled: false }); g.translate(0, 0, -0.025); g.rotateX(-Math.PI / 2); return g;
+  })();
+  function label(text, o = {}) {
+    const size = o.size || 30, c = document.createElement('canvas'), g = c.getContext('2d'), font = `700 ${size}px Montserrat, Inter, sans-serif`;
+    g.font = font; const w = Math.ceil(g.measureText(text).width) + 40; c.width = w; c.height = size + 22;
+    g.font = font; g.fillStyle = o.bg || 'rgba(28,25,23,.84)'; const r = c.height / 2; g.beginPath(); g.moveTo(r, 0); g.arcTo(w, 0, w, c.height, r); g.arcTo(w, c.height, 0, c.height, r); g.arcTo(0, c.height, 0, 0, r); g.arcTo(0, 0, w, 0, r); g.fill();
+    g.fillStyle = o.fg || '#fff'; g.textBaseline = 'middle'; g.textAlign = 'center'; g.fillText(text, w / 2, c.height / 2 + 1);
+    const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding;
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthTest: false, toneMapped: false }));
+    const h = o.h || 0.26; sp.scale.set(h * c.width / c.height, h, 1); sp.renderOrder = 20; return sp;
+  }
+  function numMarker(n) {
+    const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+    g.fillStyle = '#D97706'; g.beginPath(); g.arc(64, 64, 58, 0, 7); g.fill(); g.lineWidth = 6; g.strokeStyle = '#fff'; g.stroke();
+    g.fillStyle = '#fff'; g.font = '800 70px Montserrat, Inter, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(n), 64, 68);
+    const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding;
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthTest: false, toneMapped: false })); sp.scale.set(.55, .55, 1); sp.renderOrder = 20; return sp;
+  }
+  const MARK = { H: [2.8, 2.9, 1], L: [-2.0, 1.8, 2], B: [-2.3, -2.2, 3], BA: [0.25, -2.6, 4], TE: [2.7, 0.7, 5], T: [1.2, 5.3, 6] };
+  Object.values(MARK).forEach(([x, z, n]) => { const m = numMarker(n); m.position.set(x, FL + 1.1, z); markers.add(m); });
+  Object.entries(SPOTS).forEach(([id, s]) => { /* names cached for labels */ s.id = id; });
+
+  let arrows = [];
+  function buildHotspots() {
+    while (hs.children.length) hs.remove(hs.children[0]);
+    pickables = []; arrows = [];
+    ROOM_ORDER.forEach(id => {
+      if (id === tour.anchor) return;
+      const s = SPOTS[id], g = new THREE.Group(); g.position.set(s.pos[0], FL + 0.02, s.pos[1]);
+      const ring = new THREE.Mesh(ringGeo, ringMat), glow = new THREE.Mesh(glowGeo, glowMat), disc = new THREE.Mesh(discGeo, discMat), hit = new THREE.Mesh(hitGeo, hitMat);
+      hit.userData.spot = id; g.add(ring, glow, disc, hit); g.userData.pulse = true; hs.add(g); pickables.push(hit);
+    });
+  }
+
+  /* ---------- state ---------- */
+  const state = { mode: 'orbit', cut: false, light: 1, lightT: 1, roofY: 0, roofT: 0, doorT: 0, doorK: 0, idle: 0 };
+  const TG = new V3(0.3, 1.2, 1.5);
+  const orbit = { th: 0.6, ph: 1.15, r: 19.5, tth: 0.6, tph: 1.15, tr: 19.5 };
+  const tour = { x: 1.3, z: 5.5, th: 0, ph: 0, fov: 70, tfov: 70, anchor: 'T', room: 'T', walk: null, keys: {} };
+  const orbitPreset = () => state.cut ? { th: 0.45, ph: 0.55, r: 17.5 } : { th: 0.6, ph: 1.15, r: 19.5 };
+  let fly = null, booted = false;
+
+  function orbitPos(o = orbit) { return new V3(TG.x + o.r * Math.sin(o.ph) * Math.sin(o.th), TG.y + o.r * Math.cos(o.ph), TG.z + o.r * Math.sin(o.ph) * Math.cos(o.th)); }
+  function orbitQuat(p) { const t = new THREE.Object3D(); t.position.copy(p); t.lookAt(TG); return t.quaternion.clone(); }
+  function tourQuat() { return new THREE.Quaternion().setFromEuler(new THREE.Euler(tour.ph, tour.th, 0, 'YXZ')); }
+  function startFly(tp, tq, tf, dur, done) {
+    fly = { t: 0, dur, fp: camera.position.clone(), fq: camera.quaternion.clone(), tp, tq, ff: camera.fov, tf, done };
+    fly.cp = fly.fp.clone().add(tp).multiplyScalar(0.5); fly.cp.y = Math.max(fly.fp.y, tp.y) + 7;
+  }
+
+  function setMode(mode, spot) {
+    if (mode === 'tour') {
+      booted = true;
+      const id = spot && SPOTS[spot] ? spot : 'T', s = SPOTS[id];
+      Object.assign(tour, { x: s.pos[0], z: s.pos[1], th: s.th, ph: s.ph, anchor: id, room: id, walk: null, tfov: 70 });
+      state.mode = 'tour'; state.doorT = 1; hs.visible = false; markers.visible = false; buildHotspots(); cb.onPose && cb.onPose(tour.x, tour.z, tour.th);
+      startFly(new V3(tour.x, FL + EYE, tour.z), tourQuat(), 70, 1.9);
+      cb.onSpot && cb.onSpot(id);
+    } else {
+      if (!booted) { booted = true; return; }
+      state.mode = 'orbit'; state.doorT = 0; hs.visible = false; tour.walk = null;
+      const p = orbitPreset(); Object.assign(orbit, { th: p.th, ph: p.ph, r: p.r, tth: p.th, tph: p.ph, tr: p.r });
+      const tp = orbitPos(); markers.visible = state.cut; startFly(tp, orbitQuat(tp), 40, 1.9);
+    }
+  }
+  function setCutaway(on) {
+    state.cut = on; state.roofT = on ? 9 : 0;
+    if (state.mode === 'orbit') { const p = orbitPreset(); orbit.tth = p.th; orbit.tph = p.ph; orbit.tr = p.r; markers.visible = on; state.idle = 0; }
+  }
+  function setEvening(on) { state.lightT = on ? 0 : 1; }
+  function goTo(id) {
+    if (state.mode !== 'tour' || !SPOTS[id] || fly) return;
+    const cur = roomAt(tour.x, tour.z), nodes = findPath(cur, id).map(n => NODES[n]);
+    const pts = [[tour.x, tour.z]].concat(nodes);
+    const cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + dist2(pts[i - 1], pts[i]));
+    const total = Math.max(cum[cum.length - 1], 0.01), s = SPOTS[id];
+    tour.settle = null; tour.walk = { pts, cum, total, t: 0, T: Math.max(1.5, total / 1.55), u: 0, d: 0, dest: id };
+  }
+  function samplePath(w, d) {
+    for (let i = 1; i < w.pts.length; i++) if (d <= w.cum[i] || i === w.pts.length - 1) {
+      const seg = w.cum[i] - w.cum[i - 1] || 1, f = clamp((d - w.cum[i - 1]) / seg, 0, 1);
+      return [w.pts[i - 1][0] + (w.pts[i][0] - w.pts[i - 1][0]) * f, w.pts[i - 1][1] + (w.pts[i][1] - w.pts[i - 1][1]) * f];
+    }
+    return w.pts[0];
+  }
+  function updateRoom() {
+    const r = roomAt(tour.x, tour.z);
+    if (r !== tour.room) { tour.room = r; tour.anchor = r; buildHotspots(); cb.onSpot && cb.onSpot(r); }
+  }
+
+  /* ---------- lighting blend ---------- */
+  const C = (h) => new THREE.Color(h);
+  const DAY = { top: C(0x8fb0d0), bot: C(0xdce3ea), fog: C(0xD8DEE9), ground: C(0xffffff), hemiS: C(0xdfeeff), hemiG: C(0x6a5d44), sun: C(0xffecc8), mount: C(0xffffff) };
+  const EVE = { top: C(0x1b2447), bot: C(0xe0885a), fog: C(0x5b4a58), ground: C(0x4a5260), hemiS: C(0x6f7fb5), hemiG: C(0x2a2018), sun: C(0xff9a55), mount: C(0x2c3a46) };
+  function applyLight(k) {
+    sky.material.uniforms.top.value.copy(EVE.top).lerp(DAY.top, k); sky.material.uniforms.bottom.value.copy(EVE.bot).lerp(DAY.bot, k);
+    scene.fog.color.copy(EVE.fog).lerp(DAY.fog, k); M.ground.color.copy(EVE.ground).lerp(DAY.ground, k); M.mount.color.copy(EVE.mount).lerp(DAY.mount, k);
+    hemi.color.copy(EVE.hemiS).lerp(DAY.hemiS, k); hemi.groundColor.copy(EVE.hemiG).lerp(DAY.hemiG, k); hemi.intensity = 0.14 + 0.34 * k;
+    amb.intensity = 0.08 + 0.14 * k; Object.values(M).forEach(m => { if (m.userData && m.userData.env !== undefined) m.envMapIntensity = m.userData.env * (0.3 + 0.7 * k); }); sun.color.copy(EVE.sun).lerp(DAY.sun, k); sun.intensity = 0.28 + 1.15 * k; sun.position.set(18, 4 + 8 * k, 9 + 6 * (1 - k));
+    const e = 1 - k; points.forEach(p => { p.intensity = (0.2 + 1.0 * e) * (p.userData.m || 1); });
+    sky.material.uniforms.night.value = e; spillMat.opacity = 0.8 * e; haloMat.opacity = 0.95 * e; moon.visible = e > 0.25; moon.material.opacity = Math.min(1, e * 1.2); moonGlow.material.opacity = 0.5 * e; moonGlow.visible = moon.visible;
+    M.lamp.emissiveIntensity = 0.1 + 1.6 * e; if (M.shade) M.shade.emissiveIntensity = 1.1 * e; M.glass.emissiveIntensity = 0.65 * e; M.frost.emissiveIntensity = 0.6 * e;
+    M.glass.color.setHex(k > 0.5 ? 0x7d95a3 : 0x3a4a6e); M.glass.opacity = 0.34 + 0.2 * e; renderer.toneMappingExposure = 0.95 + 0.25 * k; if (M.tuft) M.tuft.color.setScalar(0.3 + 0.7 * k);
+  }
+  applyLight(1);
+
+  /* ---------- input ---------- */
+  const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+  function pick(e) {
+    const r = dom.getBoundingClientRect(); ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(ndc, camera); const h = ray.intersectObjects(pickables, false); return h.length ? h[0].object.userData.spot : null;
+  }
+  const ptrs = new Map(); let moved = 0, pinch0 = 0, r0 = 17, fov0 = 70;
+  const pdist = () => { const a = [...ptrs.values()]; return Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y); };
+  const onDown = e => { try { dom.setPointerCapture(e.pointerId); } catch (_) {} ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (ptrs.size === 1) moved = 0; state.idle = 0; container.focus({ preventScroll: true }); if (ptrs.size === 2) { pinch0 = pdist(); r0 = orbit.tr; fov0 = tour.tfov; } };
+  const onMove = e => {
+    const p = ptrs.get(e.pointerId);
+    if (!p) { if (state.mode === 'tour' && !fly && !tour.walk) { const id = pick(e); dom.style.cursor = id ? 'pointer' : 'grab'; if (id) { const r = dom.getBoundingClientRect(); tip.textContent = SPOTS[id].name; tip.style.left = (e.clientX - r.left) + 'px'; tip.style.top = (e.clientY - r.top) + 'px'; tip.style.opacity = '1'; } else hideTip(); } else hideTip(); return; }
+    const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY; state.idle = 0;
+    if (ptrs.size === 2) { const k = pinch0 / Math.max(pdist(), 1); if (state.mode === 'orbit') orbit.tr = clamp(r0 * k, 8, 30); else tour.tfov = clamp(fov0 * k, 35, 90); orbit.tr = orbit.tr; return; }
+    moved += Math.abs(dx) + Math.abs(dy); if (fly) return; tour.settle = null;
+    if (state.mode === 'orbit') { orbit.tth -= dx * 0.006; orbit.tph = clamp(orbit.tph - dy * 0.006, 0.18, 1.5); orbit.tph = orbit.tph; orbit.tph = clamp(orbit.tph, 0.18, 1.5); }
+    else { tour.th += dx * 0.0045; tour.ph = clamp(tour.ph + dy * 0.0045, -1.2, 1.2); }
+  };
+  const onUp = e => {
+    ptrs.delete(e.pointerId);
+    if (ptrs.size === 0 && moved < 6 && state.mode === 'tour' && !fly && !tour.walk) { const id = pick(e); if (id) goTo(id); }
+  };
+  const onWheel = e => { e.preventDefault(); state.idle = 0; if (state.mode === 'orbit') orbit.tr = clamp(orbit.tr * (1 + e.deltaY * 0.001), 8, 30); else tour.tfov = clamp(tour.tfov + e.deltaY * 0.04, 35, 90); };
+  const keyName = e => ({ arrowup: 'w', arrowdown: 's', arrowleft: 'left', arrowright: 'right' }[e.key.toLowerCase()] || e.key.toLowerCase());
+  const onKeyDown = e => { if (state.mode !== 'tour') return; const k = keyName(e); if ('wasd'.includes(k) && k.length === 1 || k === 'left' || k === 'right') { tour.keys[k] = true; if (tour.walk) tour.walk = null; e.preventDefault(); } };
+  const onKeyUp = e => { delete tour.keys[keyName(e)]; };
+  dom.addEventListener('pointerdown', onDown); dom.addEventListener('pointermove', onMove); dom.addEventListener('pointerup', onUp); dom.addEventListener('pointercancel', onUp);
+  dom.addEventListener('wheel', onWheel, { passive: false }); dom.addEventListener('pointerleave', hideTip);
+  container.addEventListener('keydown', onKeyDown); container.addEventListener('keyup', onKeyUp); container.addEventListener('blur', () => { tour.keys = {}; });
+
+  /* ---------- resize / visibility ---------- */
+  function resize() { const w = container.clientWidth || 800, h = container.clientHeight || 500; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+  const ro = new ResizeObserver(resize); ro.observe(container); resize();
+  let visible = true; const io = new IntersectionObserver(en => { visible = en[0].isIntersecting; }, { threshold: 0 }); io.observe(container);
+
+  /* ---------- loop ---------- */
+  const clock = new THREE.Clock(); let raf = 0, time = 0;
+  { const tp = orbitPos(); camera.position.copy(tp); camera.quaternion.copy(orbitQuat(tp)); }
+  hs.visible = false; markers.visible = false;
+  function frame() {
+    raf = requestAnimationFrame(frame);
+    const dt = Math.min(clock.getDelta(), 0.05); if (!visible) return; time += dt;
+    // light + roof + doors
+    state.light += (state.lightT - state.light) * Math.min(1, dt * 3); if (Math.abs(state.light - state.lightT) > 0.002) applyLight(state.light); else if (state.light !== state.lightT) { state.light = state.lightT; applyLight(state.light); }
+    state.roofY += (state.roofT - state.roofY) * Math.min(1, dt * 3.2); roof.position.y = state.roofY; roof.visible = state.roofY < 8.6;
+    state.doorK += (state.doorT - state.doorK) * Math.min(1, dt * 3.5); frontDoor.pivot.rotation.y = frontDoor.closedRot + (frontDoor.openRot - frontDoor.closedRot) * state.doorK;
+    // hotspot pulse
+    hs.children.forEach(c => { if (c.userData.pulse) c.scale.setScalar(1 + 0.1 * Math.sin(time * 3)); });
+    arrows.forEach(a => { a.position.y = a.userData.base + 0.07 * Math.sin(time * 2.6 + a.userData.ph); });
+    // camera
+    if (fly) {
+      fly.t += dt; const k = easeIO(Math.min(1, fly.t / fly.dur)), u = 1 - k;
+      camera.position.set(u * u * fly.fp.x + 2 * u * k * fly.cp.x + k * k * fly.tp.x, u * u * fly.fp.y + 2 * u * k * fly.cp.y + k * k * fly.tp.y, u * u * fly.fp.z + 2 * u * k * fly.cp.z + k * k * fly.tp.z);
+      camera.quaternion.copy(fly.fq).slerp(fly.tq, k); camera.fov = fly.ff + (fly.tf - fly.ff) * k; camera.updateProjectionMatrix();
+      if (fly.t >= fly.dur) { const d = fly.done; fly = null; d && d(); }
+    } else if (state.mode === 'orbit') {
+      state.idle += dt; if (state.idle > 4 && ptrs.size === 0) orbit.tth += dt * 0.07;
+      const s = Math.min(1, dt * 6); orbit.th += (orbit.tth - orbit.th) * s; orbit.ph += (orbit.tph - orbit.ph) * s; orbit.r += (orbit.tr - orbit.r) * s;
+      const p = orbitPos(); camera.position.copy(p); camera.lookAt(TG);
+    } else {
+      if (tour.walk) {
+        const w = tour.walk; w.t += dt;
+        const u = Math.min(1, w.t / w.T), k = u < .5 ? 2 * u * u : 1 - 2 * (1 - u) * (1 - u), dd = k * w.total, p = samplePath(w, dd), a = samplePath(w, Math.min(w.total, dd + 0.5));
+        tour.x = p[0]; tour.z = p[1]; w.d = dd; w.u = u;
+        const hx = a[0] - p[0], hz = a[1] - p[1], dest = SPOTS[w.dest], blend = easeIO(clamp((u - 0.7) / 0.3, 0, 1));
+        const heading = Math.hypot(hx, hz) > 0.03 ? Math.atan2(-hx, -hz) : tour.th, want = heading + angDiff(heading, dest.th) * blend;
+        tour.th += angDiff(tour.th, want) * Math.min(1, dt * 4.5); tour.ph += (dest.ph * blend - tour.ph) * Math.min(1, dt * 4);
+        if (w.t >= w.T) { tour.walk = null; tour.settle = { th: dest.th, ph: dest.ph }; tour.anchor = w.dest; tour.room = w.dest; buildHotspots(); cb.onSpot && cb.onSpot(w.dest); } else updateRoom();
+      } else {
+        if (tour.settle) { const st = tour.settle; tour.th += angDiff(tour.th, st.th) * Math.min(1, dt * 5); tour.ph += (st.ph - tour.ph) * Math.min(1, dt * 5); if (Math.abs(angDiff(tour.th, st.th)) < 0.003) tour.settle = null; }
+        const K = tour.keys, sp = 2.0 * dt;
+        if (K.left) tour.th += 1.6 * dt; if (K.right) tour.th -= 1.6 * dt;
+        let fx = -Math.sin(tour.th), fz = -Math.cos(tour.th), mx = 0, mz = 0;
+        if (K.w) { mx += fx; mz += fz; } if (K.s) { mx -= fx; mz -= fz; } if (K.d) { mx += -fz; mz += fx; } if (K.a) { mx += fz; mz -= fx; }
+        if (mx || mz) { const l = Math.hypot(mx, mz); const nx = tour.x + mx / l * sp, nz = tour.z + mz / l * sp; if (walkable(nx, tour.z)) tour.x = nx; if (walkable(tour.x, nz)) tour.z = nz; updateRoom(); }
+      }
+      const wk = tour.walk, amp = wk ? Math.sqrt(Math.sin(Math.PI * wk.u)) : 0, sph = wk ? wk.d * 4.4 : 0;
+      const bob = amp * (Math.abs(Math.sin(sph)) * 0.03 - 0.012), roll = amp * Math.sin(sph) * 0.006;
+      camera.position.set(tour.x, FL + EYE + bob, tour.z); camera.rotation.set(tour.ph, tour.th, roll);
+      hs.visible = !wk; cb.onPose && cb.onPose(tour.x, tour.z, tour.th);
+      const tf = camera.fov + (tour.tfov - camera.fov) * Math.min(1, dt * 8); if (Math.abs(tf - camera.fov) > 0.01) { camera.fov = tf; camera.updateProjectionMatrix(); }
+    }
+    renderer.render(scene, camera);
+  }
+  frame();
+
+  return {
+    setMode, setCutaway, setEvening, goTo,
+    dispose() {
+      cancelAnimationFrame(raf); ro.disconnect(); io.disconnect();
+      dom.removeEventListener('wheel', onWheel); container.removeEventListener('keydown', onKeyDown); container.removeEventListener('keyup', onKeyUp);
+      renderer.dispose(); if (dom.parentNode) dom.parentNode.removeChild(dom); if (tip.parentNode) tip.parentNode.removeChild(tip);
+    },
+  };
+}
+
+/* =====================================================================
+   REACT: Viewer wrapper + tour studio
+   ===================================================================== */
+function Viewer({ mode, startSpot, cutaway, evening, command, onSpot, onPose, onError }) {
+  const box = useRef(null), api = useRef(null), cbs = useRef({ onSpot, onPose });
+  cbs.current.onSpot = onSpot; cbs.current.onPose = onPose;
+  useEffect(() => {
+    try {
+      api.current = createViewer(box.current, { onSpot: id => cbs.current.onSpot && cbs.current.onSpot(id), onPose: (x, z, th) => cbs.current.onPose && cbs.current.onPose(x, z, th) });
+    } catch (err) { console.error(err); onError && onError(err); return; }
+    return () => { api.current && api.current.dispose(); api.current = null; };
+  }, []);
+  useEffect(() => { api.current && api.current.setMode(mode, startSpot); }, [mode]);
+  useEffect(() => { api.current && api.current.setCutaway(cutaway); }, [cutaway]);
+  useEffect(() => { api.current && api.current.setEvening(evening); }, [evening]);
+  useEffect(() => { if (command && api.current) api.current.goTo(command.id); }, [command]);
+  return <div ref={box} className="stage absolute inset-0 cursor-grab active:cursor-grabbing" tabIndex={0} aria-label="3D үзүүлэлт" />;
+}
+
+function SegButton({ active, onClick, children, icon }) {
+  return (
+    <button type="button" onClick={onClick} aria-pressed={active}
+      className={`inline-flex items-center gap-2 rounded-full px-4 py-2.5 text-[13px] font-semibold transition ${active ? 'bg-forest text-white shadow' : 'text-ink/70 hover:bg-ink/5'}`}>
+      {icon && <Icon name={icon} size={16} />}{children}
+    </button>
+  );
+}
+
+function TourStudio({ mode, setMode, cutaway, setCutaway, evening, setEvening, startSpot, command, room, setRoom, goToRoom }) {
+  const [failed, setFailed] = useState(false);
+  const poseG = useRef(null);
+  const onPose = useCallback((x, z, th) => { const g = poseG.current; if (g) g.setAttribute('transform', `translate(${px(x)} ${pz(z)}) rotate(${(-th * 180 / Math.PI).toFixed(1)})`); }, []);
+  const info = ROOMS[room] || ROOMS.T;
+  return (
+    <section id="tour" className="scroll-mt-20 bg-ink py-16 text-cream sm:py-24">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6">
+        <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+          <div className="max-w-2xl">
+            <p className="text-xs font-semibold uppercase tracking-[.22em] text-gold">3D Виртуал Аялал</p>
+            <h2 className="mt-3 text-3xl font-extrabold sm:text-4xl">64м² загварыг гаднаас нь, дотроос нь өөрийн нүдээр үз</h2>
+            <p className="mt-3 text-cream/70">Дээврийг нээж доороос нь төлөвлөлтийг хар, эсвэл террасаас гараад гонх, өрөө бүрээр алхаж үз.</p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <div className="flex rounded-full bg-cream p-1 text-ink shadow-lg">
+              <SegButton active={!evening} onClick={() => setEvening(false)} icon="sun">Өдрийн гэрэл (Day)</SegButton>
+              <SegButton active={evening} onClick={() => setEvening(true)} icon="moon">Оройн дулаан гэрэлтүүлэг (Evening)</SegButton>
+            </div>
+          </div>
+        </div>
+
+        <div className="mt-8 flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap rounded-full bg-cream p-1 text-ink shadow-lg">
+            <SegButton active={mode === 'orbit'} onClick={() => setMode('orbit')} icon="eye">Гаднаас харах (3D Орбит)</SegButton>
+            <SegButton active={mode === 'tour'} onClick={() => goToRoom('T')} icon="compass">Дотор орж үзэх (360° Virtual Tour)</SegButton>
+          </div>
+          {mode === 'orbit' && (
+            <button type="button" onClick={() => setCutaway(!cutaway)} aria-pressed={cutaway}
+              className={`inline-flex items-center gap-2 rounded-full border px-4 py-2.5 text-[13px] font-semibold transition ${cutaway ? 'border-gold bg-gold text-white' : 'border-cream/30 text-cream hover:bg-cream/10'}`}>
+              <Icon name="layers" size={16} />{cutaway ? 'Дээвэр хаах' : 'Дээвэр нээх (Cutaway View)'}
+            </button>
+          )}
+        </div>
+
+        <div className="relative mt-5 h-[68vh] min-h-[460px] overflow-hidden rounded-3xl border border-cream/10 bg-[#2a2622] shadow-2xl">
+          {failed ? (
+            <div className="absolute inset-0 grid place-items-center p-8 text-center text-cream/80">
+              <p>Энэ төхөөрөмж дээр 3D (WebGL) ажиллахгүй байна. Хөтчөө шинэчилж эсвэл өөр төхөөрөмжөөр нээнэ үү.</p>
+            </div>
+          ) : (
+            <Viewer mode={mode} startSpot={startSpot} cutaway={cutaway} evening={evening} command={command}
+              onSpot={setRoom} onPose={onPose} onError={() => setFailed(true)} />
+          )}
+
+          {/* HUD */}
+          {mode === 'tour' && !failed && (
+            <div className="glass-dark pointer-events-none absolute left-3 top-3 max-w-[min(20rem,calc(100%-1.5rem))] rounded-2xl p-4 text-cream shadow-xl sm:left-5 sm:top-5">
+              <div className="flex items-center gap-3">
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gold text-sm font-extrabold text-white">{info.n}</span>
+                <div>
+                  <p className="text-[10px] font-semibold uppercase tracking-[.18em] text-cream/60">Одоогийн өрөө</p>
+                  <p className="text-base font-bold leading-tight">{info.name}</p>
+                </div>
+              </div>
+              <p className="mt-3 text-xs leading-relaxed text-cream/80">{info.desc}</p>
+              <p className="mt-2 text-xs font-semibold text-pine">Талбай {info.area}</p>
+            </div>
+          )}
+          {mode === 'orbit' && cutaway && !failed && (
+            <div className="glass-dark pointer-events-none absolute left-3 top-3 rounded-2xl px-4 py-3 text-xs text-cream/85 sm:left-5 sm:top-5">
+              Дугаартай тэмдэг бүр доорх төлөвлөлтийн өрөөнд харгалзана.
+            </div>
+          )}
+          {mode === 'tour' && !failed && <MiniMap poseG={poseG} room={room} onPick={goToRoom} />}
+          <div className={`glass-dark pointer-events-none absolute bottom-3 left-3 rounded-2xl px-4 py-2.5 text-left text-[11px] leading-snug text-cream/85 sm:bottom-5 sm:left-5 sm:max-w-[36rem] sm:text-xs ${mode === 'tour' ? 'right-[9rem] sm:right-[13.5rem]' : 'right-3 sm:right-auto'}`}>
+            Хулганаараа чирж 360° эргэн тойрноо харна уу • Шалан дээрх цэг болон суман дээр дарж өрөө хооронд алхана уу
+            {mode === 'tour' && <span className="hidden text-pine sm:inline"> • WASD / ↑↓ алхах, ← → эргэх</span>}
+          </div>
+        </div>
+
+        {/* room pills */}
+        <div className="mt-5 flex flex-wrap gap-2" role="group" aria-label="Өрөөнүүд">
+          {ROOM_ORDER.map(id => {
+            const r = ROOMS[id], active = mode === 'tour' && room === id;
+            return (
+              <button key={id} type="button" onClick={() => goToRoom(id)} aria-pressed={active}
+                className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-2 text-[13px] font-semibold transition ${active ? 'border-gold bg-gold text-white' : 'border-cream/25 text-cream hover:bg-cream/10'}`}>
+                <span className={`grid h-5 w-5 place-items-center rounded-full text-[11px] ${active ? 'bg-white/25' : 'bg-cream/15'}`}>{r.n}</span>{r.name}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* =====================================================================
+   SECTIONS
+   ===================================================================== */
+function Navbar({ goTop, openQuote }) {
+  const [open, setOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => { const f = () => setScrolled(window.scrollY > 8); f(); window.addEventListener('scroll', f, { passive: true }); return () => window.removeEventListener('scroll', f); }, []);
+  const go = (e, id) => { e.preventDefault(); setOpen(false); const el = document.getElementById(id); el && el.scrollIntoView({ behavior: 'smooth' }); };
+  return (
+    <header className={`glass fixed inset-x-0 top-0 z-50 border-b transition ${scrolled ? 'border-ink/10 shadow-sm' : 'border-transparent'}`}>
+      <div className="mx-auto flex h-[68px] max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
+        <a href="#top" onClick={e => { e.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }); }} aria-label="Нүүр хуудас"><Logo size={46} /></a>
+        <nav className="hidden items-center gap-1 lg:flex" aria-label="Үндсэн цэс">
+          {NAV.map(n => <a key={n.id} href={`#${n.id}`} onClick={e => go(e, n.id)} className="rounded-full px-3.5 py-2 text-[13px] font-semibold text-ink/75 transition hover:bg-forest/10 hover:text-forest">{n.label}</a>)}
+        </nav>
+        <div className="flex items-center gap-2">
+          <a href="#contact" onClick={e => go(e, 'contact')} className="hidden rounded-full bg-gold px-5 py-2.5 text-[13px] font-bold text-white shadow transition hover:bg-[#b45f05] sm:inline-flex">Үнийн санал авах</a>
+          <button type="button" className="grid h-11 w-11 place-items-center rounded-full text-ink hover:bg-ink/5 lg:hidden" onClick={() => setOpen(!open)} aria-expanded={open} aria-label="Цэс нээх"><Icon name={open ? 'x' : 'menu'} size={22} /></button>
+        </div>
+      </div>
+      {open && (
+        <div className="border-t border-ink/10 bg-cream px-4 pb-5 pt-3 lg:hidden">
+          <div className="flex flex-col">
+            {NAV.map(n => <a key={n.id} href={`#${n.id}`} onClick={e => go(e, n.id)} className="rounded-xl px-3 py-3 text-sm font-semibold text-ink/80 hover:bg-forest/10">{n.label}</a>)}
+            <a href="#contact" onClick={e => go(e, 'contact')} className="mt-2 rounded-full bg-gold px-5 py-3 text-center text-sm font-bold text-white">Үнийн санал авах</a>
+          </div>
+        </div>
+      )}
+    </header>
+  );
+}
+
+function HouseElevation() {
+  return (
+    <svg viewBox="0 0 560 360" className="w-full" role="img" aria-label="64м² Нордик модон байшингийн урд талын зураг">
+      <defs>
+        <pattern id="siding" width="14" height="14" patternUnits="userSpaceOnUse"><rect width="14" height="14" fill="#E3C493" /><rect width="1.4" height="14" fill="#B98A55" opacity=".55" /></pattern>
+        <linearGradient id="glassG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#8DA2D6" /><stop offset="1" stopColor="#4C5E99" /></linearGradient>
+        <linearGradient id="skyG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#F9E7C3" /><stop offset="1" stopColor="#FAF8F5" /></linearGradient>
+      </defs>
+      <rect width="560" height="360" rx="28" fill="url(#skyG)" />
+      <circle cx="450" cy="78" r="30" fill="#F5A623" opacity=".9" />
+      <path d="M0 250 L90 150 L160 215 L250 120 L350 230 L430 170 L560 270 V360 H0Z" fill="#14532D" opacity=".16" />
+      <rect x="0" y="312" width="560" height="48" fill="#DCD3C2" />
+      {/* house body */}
+      <rect x="70" y="124" width="430" height="176" fill="url(#siding)" />
+      <rect x="486" y="124" width="14" height="176" fill="#1C1917" />
+      {/* roof */}
+      <rect x="54" y="98" width="462" height="16" fill="#1C1917" />
+      {Array.from({ length: 22 }).map((_, i) => <rect key={i} x={62 + i * 15.5} y="114" width="6" height="12" fill="#1C1917" />)}
+      <rect x="62" y="126" width="352" height="34" fill="#D9B27E" />
+      {/* windows */}
+      {[[118, 170, 43, 100], [239, 176, 59, 78], [309, 176, 94, 78]].map(([x, y, w, h], i) => (
+        <g key={i}><rect x={x} y={y} width={w} height={h} fill="url(#glassG)" /><rect x={x} y={y} width={w} height={h} fill="none" stroke="#181818" strokeWidth="4" /><line x1={x + w / 2} y1={y} x2={x + w / 2} y2={y + h} stroke="#181818" strokeWidth="3" /><line x1={x} y1={y + h / 2} x2={x + w} y2={y + h / 2} stroke="#181818" strokeWidth="3" /></g>
+      ))}
+      {/* door */}
+      <rect x="433" y="190" width="48" height="110" fill="#2c221c" /><circle cx="440" cy="248" r="2.4" fill="#D4A373" />
+      {/* louver */}
+      <rect x="484" y="168" width="16" height="134" fill="#1C1917" />
+      {Array.from({ length: 11 }).map((_, i) => <rect key={i} x="484" y={172 + i * 12} width="16" height="7" fill="#D4A373" />)}
+      {/* posts + deck + steps */}
+      {[204, 345, 490].map(x => <rect key={x} x={x} y="126" width="11" height="176" fill="#D4A373" />)}
+      <rect x="199" y="298" width="301" height="14" fill="#1C1917" />
+      {[0, 1, 2].map(i => <rect key={i} x={292 - i * 4} y={312 + i * 8} width={204 + i * 8} height="6" fill="#2b2623" />)}
+      <g transform="translate(262 300)"><ellipse cx="0" cy="-16" rx="14" ry="16" fill="#EFEAE0" stroke="#26211e" strokeWidth="2" /><path d="M-14 -16 H14 M0 -32 V0" stroke="#26211e" strokeWidth="1.5" /></g>
+      <g transform="translate(218 302)"><rect x="-8" y="-14" width="16" height="14" fill="#F1EFEA" /><path d="M0 -14 q-14 -14 -18 -26 M0 -14 q0 -20 0 -34 M0 -14 q14 -14 18 -26" stroke="#2F6B3A" strokeWidth="5" fill="none" strokeLinecap="round" /></g>
+    </svg>
+  );
+}
+
+function Hero({ enterTour, scrollTo }) {
+  const specs = [['64м²', 'Нийт талбай'], ['8000мм × 8000мм', 'Хэмжээ'], ['6', 'Бүсчлэл'], ['4', 'Улирлын дулаалга']];
+  const specLabels = ['64м² Нийт талбай', '8000мм × 8000мм', '6 Бүсчлэл', '4 Улирлын дулаалга'];
+  return (
+    <section id="top" className="relative overflow-hidden pt-[68px]">
+      <div className="pointer-events-none absolute -right-24 -top-24 h-[420px] w-[420px] rounded-full bg-gold/15 blur-3xl" />
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 opacity-[.07]"><svg viewBox="0 0 1200 300" preserveAspectRatio="none" className="h-full w-full"><path d="M0 300 L180 90 L320 210 L520 40 L720 220 L900 110 L1200 300Z" fill="#14532D" /></svg></div>
+      <div className="relative mx-auto grid max-w-7xl items-center gap-10 px-4 pb-14 pt-12 sm:px-6 lg:grid-cols-[1.05fr_1fr] lg:pb-20 lg:pt-20">
+        <div className="rise">
+          <span className="inline-flex items-center gap-2 rounded-full border border-forest/20 bg-white/70 px-4 py-2 text-[11px] font-bold uppercase tracking-[.16em] text-forest"><Icon name="mountain" size={14} />NORDIC • A-FRAME • 4 УЛИРЛЫН СУУЦ</span>
+          <h1 className="mt-6 text-4xl font-extrabold leading-[1.08] tracking-tight sm:text-5xl lg:text-6xl">Таны гэр — <span className="text-forest">Бидний амжилт</span></h1>
+          <p className="mt-6 max-w-xl text-base leading-relaxed text-ink/70 sm:text-lg">Байгальд ээлтэй, Монголын эрс тэс уур амьсгалд бүрэн тохирсон 64м² Нордик загварын модон амины орон сууц.</p>
+          <div className="mt-8 flex flex-wrap gap-3">
+            <button type="button" onClick={enterTour} className="inline-flex items-center gap-2 rounded-full bg-forest px-7 py-3.5 text-sm font-bold text-white shadow-lg transition hover:bg-[#0f3f22]"><Icon name="compass" size={18} />3D Дотор орох</button>
+            <button type="button" onClick={() => scrollTo('estimator')} className="inline-flex items-center gap-2 rounded-full border-2 border-ink/15 bg-white/60 px-7 py-3.5 text-sm font-bold transition hover:border-gold hover:text-gold">Үнэ тооцоолох<Icon name="arrowRight" size={18} /></button>
+          </div>
+        </div>
+        <div className="rise relative" style={{ animationDelay: '.12s' }}>
+          <div className="rounded-[32px] border border-ink/5 bg-white p-3 shadow-2xl shadow-forest/10"><HouseElevation /></div>
+          <div className="glass absolute -bottom-5 left-5 hidden items-center gap-3 rounded-2xl border border-ink/5 px-4 py-3 shadow-lg sm:flex"><Icon name="ruler" size={20} className="text-gold" /><div><p className="text-[10px] font-bold uppercase tracking-widest text-ink/50">Ханын өндөр</p><p className="text-sm font-bold">2500мм – 3000мм</p></div></div>
+        </div>
+      </div>
+      <div className="relative mx-auto max-w-7xl px-4 pb-10 sm:px-6">
+        <dl className="grid grid-cols-2 overflow-hidden rounded-3xl border border-ink/10 bg-white shadow-sm lg:grid-cols-4">
+          {specs.map(([v, l], i) => (
+            <div key={l} className={`px-5 py-5 sm:px-7 ${i % 2 === 1 ? 'border-l border-ink/10' : ''} ${i > 1 ? 'border-t border-ink/10 lg:border-t-0' : ''} ${i === 2 ? 'lg:border-l lg:border-ink/10' : ''}`}>
+              <dt className="sr-only">{specLabels[i]}</dt>
+              <dd><span className="tnum block text-xl font-extrabold text-forest sm:text-2xl">{v}</span><span className="mt-1 block text-xs font-semibold text-ink/55">{l}</span></dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+    </section>
+  );
+}
+
+/* ---------- floor plan ---------- */
+const S = 44, OX = 4.4, OZ = 4.4;
+const px = x => (x + OX) * S, pz = z => (z + OZ) * S;
+const rectPts = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
+const FOOT = [[-4, -4], [4, -4], [4, 4], [-4, 4]];
+const PLAN_ZONES = {
+  6: [rectPts(-1.6, 4, 4, 6.5)],
+  1: [rectPts(1.76, 1.65, 3.8, 4)],
+  2: [[[-3.8, -0.4], [-0.67, -0.4], [-0.67, -1.3], [1.16, -1.3], [1.16, -3.8], [3.8, -3.8], [3.8, 1.65], [1.76, 1.65], [1.76, 4], [-3.8, 4]]],
+  3: [rectPts(-3.8, -3.8, -0.67, -0.4)],
+  4: [rectPts(-0.67, -3.8, 1.16, -1.3)],
+  5: [rectPts(1.0, -0.4, 3.8, 1.65)],
+};
+const PLAN_CENTER = { 6: [1.2, 5.3], 1: [2.8, 2.9], 2: [-2.0, 0.4], 3: [-2.6, -1.0], 4: [0.2, -2.9], 5: [2.9, 0.4] };
+const TECH = {
+  6: { materials: 'Хар тавцан шал, цэвэр нарсан багана, нээлттэй модон сараалжин саравч, баруун хажууд хэвтээ модон сараалж', insulation: 'Гадна бүс, дулаалгагүй', height: '3000мм (саравч хүртэл)', extra: '2500мм гүн • 2 шатлалтай хар шат • зүүн талд 2 амралтын сандал, ширээ' },
+  1: { materials: 'Хүрэн модон шал, цагаан гипс хана, хар хүрээтэй гол хаалга', insulation: 'Гадна хана 200мм • шал 200мм • дээвэр 250мм', height: '2500мм', extra: 'Террасны баруун мухарт; зочны өрөөнөөс дотоод хаалгаар тусгаарлагдана' },
+  2: { materials: 'Хүрэн модон шал, гал тогоонд плитка хана, цагаан хана, хар хүрээтэй цонх', insulation: 'Гадна хана 200мм • шал 200мм • дээвэр 250мм', height: '2500мм', extra: 'Зүүн ханандаа ТВ, ТВ руу харсан буйдан • урд ханан дээр 1 + террас руу 2 + зүүн хананд 1 цонх • баруун хойд буланд L-хэлбэрийн гал тогоо' },
+  3: { materials: 'Хүрэн модон шал, цагаан хана, дотоод хаалга', insulation: 'Гадна хана 200мм • дотоод тусгаарлалт 100мм', height: '2500мм', extra: 'Хойд ханандаа цонхтой • 2 хүний ор • баруун ханандаа хувцасны шүүгээ' },
+  4: { materials: 'Плитка шал, цагаан хана, чийгэнд тэсвэртэй гадаргуу, шилэн душ', insulation: 'Гадна хана 200мм • дотоод тусгаарлалт 100мм', height: '2500мм', extra: 'Душ • бойлер • угаалтуур • суултуур • угаалгын машин' },
+  5: { materials: 'Хүрэн модон шал, цагаан хана, өндөр сандалтай ширээ', insulation: 'Гадна хана 200мм • шал 200мм • дээвэр 250мм', height: '2500мм', extra: 'Тусдаа өрөө биш — гонхны хойно, баруун ханын дагуух нээлттэй хэсэг • 1 цонх' },
+};
+const TECH_AREA = { 6: '≈ 14м²', 1: '≈ 4м²', 2: '≈ 29м²', 3: '≈ 9м²', 4: '≈ 4м²', 5: '≈ 6м²' };
+const TECH_NAME = { 6: 'Террас', 1: 'Гонх', 2: 'Зочны өрөө, Гал тогоо', 3: 'Унтлагын өрөө', 4: 'Ариун цэврийн өрөө', 5: 'Техникийн хэсэг' };
+
+function PlanBase({ detail = true }) {
+  const fl = { fill: '#C9BCA7', stroke: '#9c8d76', strokeWidth: 1 };
+  const R = (x0, z0, x1, z1, fill, extra = {}) => <rect x={px(x0)} y={pz(z0)} width={(x1 - x0) * S} height={(z1 - z0) * S} fill={fill || fl.fill} stroke={fl.stroke} strokeWidth="1" {...extra} />;
+  const C = (x, z, r, fill) => <circle cx={px(x)} cy={pz(z)} r={r * S} fill={fill || fl.fill} stroke={fl.stroke} strokeWidth="1" />;
+  const ln = (x1, z1, x2, z2, c, w) => <line x1={px(x1)} y1={pz(z1)} x2={px(x2)} y2={pz(z2)} stroke={c} strokeWidth={w} />;
+  return (
+    <g>
+      <defs><pattern id="floorPat" width="12" height="12" patternUnits="userSpaceOnUse"><rect width="12" height="12" fill="#F4EBDD" /><rect width="12" height="1" fill="#E4D2B8" /></pattern></defs>
+      <polygon points={toPts(FOOT)} fill="url(#floorPat)" />
+      <rect x={px(-1.6)} y={pz(4)} width={5.6 * S} height={2.5 * S} fill="#26221f" />
+      {[0, 1].map(i => <rect key={i} x={px(0.1)} y={pz(6.6 + i * 0.35)} width={3.8 * S} height={0.28 * S} fill="#26221f" />)}
+      {detail && (
+        <g>
+          {R(-2.8, 1.6, -1.2, 3.1, '#EFEAE0')}
+          {R(-1.2, 1.1, -0.3, 3.2, '#E6E0D6')}{R(-3.7, 1.55, -3.3, 2.85, '#3a2a20')}
+          {R(-3.4, -3.7, -1.7, -1.65, '#fff')}{R(-3.4, -2.5, -1.7, -1.65, '#E8E2D6')}{R(-1.25, -3.7, -0.73, -2.2, '#B98A55')}
+          {C(-0.28, -3.42, 0.28, '#fff')}{R(0.3, -3.75, 1.08, -2.9, '#cfe6f2')}{R(0.62, -2.85, 1.06, -2.45, '#fff')}{R(0.5, -2.1, 1.06, -1.5, '#fff')}{R(-0.58, -2.45, -0.2, -1.85, '#fff')}
+          {R(1.25, -3.8, 1.95, -3.1, '#B9BDC1')}{R(2.0, -3.8, 3.8, -3.2, '#EDEBE6')}{R(3.2, -3.2, 3.8, -0.55, '#EDEBE6')}{R(2.3, -3.7, 2.9, -3.3, '#B9BDC1')}{R(3.2, -2.25, 3.8, -1.65, '#1b1917')}
+          {R(2.0, 1.05, 3.6, 1.6, '#fff')}{C(2.35, 0.7, 0.2, '#2b2623')}{C(3.2, 0.7, 0.2, '#2b2623')}
+          {R(3.45, 1.8, 3.78, 2.8, '#B98A55')}
+          {C(-0.8, 4.7, 0.3, '#EFEAE0')}{C(0.6, 4.7, 0.3, '#EFEAE0')}{C(0.0, 5.0, 0.32, '#D4A373')}{C(-1.1, 6.05, 0.28, '#2F6B3A')}
+        </g>
+      )}
+      <rect x={px(3.9)} y={pz(4)} width={0.12 * S} height={2.5 * S} fill="#D4A373" stroke="#1C1917" strokeWidth="1.5" />
+      <g fill="none" stroke="#1C1917" strokeLinecap="square">
+        <path d={`M${px(4)} ${pz(4)} H${px(-4)} V${pz(-4)} H${px(4)} V${pz(4)}`} strokeWidth="9" strokeLinejoin="miter" />
+        <path d={`M${px(-3.8)} ${pz(-0.4)} H${px(-2.0)} M${px(-1.1)} ${pz(-0.4)} H${px(-0.67)} V${pz(-3.8)} M${px(-0.67)} ${pz(-1.3)} H${px(-0.1)} M${px(0.8)} ${pz(-1.3)} H${px(1.16)} V${pz(-3.8)} M${px(1.76)} ${pz(1.65)} H${px(3.8)} M${px(1.76)} ${pz(1.65)} V${pz(1.85)} M${px(1.76)} ${pz(2.75)} V${pz(3.8)}`} strokeWidth="4.5" />
+      </g>
+      <g stroke="#4C5E99" strokeWidth="5">
+        {ln(-3.1, 4, -2.3, 4, '#4C5E99', 5)}{ln(-0.85, 4, 0.25, 4, '#4C5E99', 5)}{ln(0.45, 4, 1.55, 4, '#4C5E99', 5)}
+        {ln(-3.3, -4, -1.9, -4, '#4C5E99', 5)}{ln(-4, 3.15, -4, 3.75, '#4C5E99', 5)}
+        {ln(4, 0.5, 4, 1.6, '#4C5E99', 5)}
+      </g>
+      {ln(2.75, 4, 3.65, 4, '#D97706', 6)}
+    </g>
+  );
+}
+
+const toPts = poly => poly.map(p => `${px(p[0])},${pz(p[1])}`).join(' ');
+
+function MiniMap({ poseG, room, onPick }) {
+  const cur = ROOMS[room] || ROOMS.T;
+  return (
+    <div className="glass-dark absolute bottom-3 right-3 z-10 w-[7.8rem] rounded-2xl p-2 text-cream shadow-xl sm:bottom-5 sm:right-5 sm:w-44">
+      <svg viewBox={`0 0 ${8.8 * S} ${12 * S}`} className="block w-full" role="img" aria-label="Мини газрын зураг">
+        <PlanBase detail={false} />
+        {Object.entries(PLAN_ZONES).map(([n, polys]) => polys.map((poly, i) => {
+          const on = Number(n) === cur.n;
+          return <polygon key={n + i} points={toPts(poly)} fill={on ? '#D97706' : '#14532D'} fillOpacity={on ? 0.42 : 0.001} style={{ cursor: 'pointer' }} onClick={() => onPick(PLAN_ITEMS.find(p => p.n === Number(n)).id)} />;
+        }))}
+        <g ref={poseG} transform={`translate(${px(1.3)} ${pz(5.5)})`} pointerEvents="none">
+          <path d="M0 0 L-52 -98 A111 111 0 0 1 52 -98 Z" fill="rgba(245,158,11,.5)" />
+          <circle r="11" fill="#F59E0B" stroke="#fff" strokeWidth="4" />
+        </g>
+      </svg>
+      <p className="mt-1.5 truncate text-center text-[10px] font-semibold sm:text-[11px]">{cur.n}. {cur.name}</p>
+    </div>
+  );
+}
+
+function Floorplan({ sel, setSel, goToRoom }) {
+  const [hover, setHover] = useState(null);
+  const act = hover || sel, T = TECH[act];
+  const item = PLAN_ITEMS.find(p => p.n === sel) || PLAN_ITEMS[0];
+  const infos = sel === 2 ? [ROOMS.L, ROOMS.K] : [ROOMS[item.id]];
+  return (
+    <section id="model" className="scroll-mt-20 py-16 sm:py-24">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6">
+        <p className="text-xs font-semibold uppercase tracking-[.22em] text-gold">64м² Загвар</p>
+        <h2 className="mt-3 max-w-3xl text-3xl font-extrabold sm:text-4xl">Архитектурын төлөвлөлт: 6 бүсэд хуваагдсан 8000мм × 8000мм байшин</h2>
+        <div className="mt-10 grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+          <div className="order-2 lg:order-1">
+            <ul className="grid gap-2" aria-label="Өрөөний жагсаалт">
+              {PLAN_ITEMS.map(p => (
+                <li key={p.n}>
+                  <button type="button" onClick={() => setSel(p.n)} aria-pressed={sel === p.n}
+                    className={`flex w-full items-center gap-4 rounded-2xl border px-4 py-3.5 text-left transition ${sel === p.n ? 'border-forest bg-forest text-white shadow-lg' : 'border-ink/10 bg-white hover:border-forest/40'}`}>
+                    <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-full text-sm font-extrabold ${sel === p.n ? 'bg-gold text-white' : 'bg-forest/10 text-forest'}`}>{p.n}</span>
+                    <span className="text-[15px] font-bold">{p.name}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <div className="mt-5 rounded-3xl border border-ink/10 bg-white p-6 shadow-sm">
+              <p className="text-[11px] font-bold uppercase tracking-[.18em] text-gold">{sel}. {item.name}</p>
+              <div className="mt-3 grid gap-4">
+                {infos.map(r => (
+                  <div key={r.name}>
+                    <div className="flex items-baseline justify-between gap-3"><h3 className="text-lg font-extrabold">{r.name}</h3><span className="tnum text-sm font-bold text-forest">{r.area}</span></div>
+                    <p className="mt-1.5 text-sm leading-relaxed text-ink/70">{r.desc}</p>
+                  </div>
+                ))}
+              </div>
+              <div className="mt-5 rounded-2xl bg-cream p-4">
+                <p className="text-[11px] font-bold uppercase tracking-[.18em] text-forest">Техникийн үзүүлэлт • {act}. {TECH_NAME[act]}</p>
+                <dl className="mt-3 grid gap-2.5 text-sm">
+                  {[['Талбай', TECH_AREA[act]], ['Материал', T.materials], ['Дулаалгын зузаан', T.insulation], ['Тааз', T.height], ['Нэмэлт', T.extra]].map(([k, v]) => (
+                    <div key={k} className="grid grid-cols-[7.5rem_1fr] gap-3"><dt className="text-xs font-semibold text-ink/55">{k}</dt><dd className="font-semibold leading-snug">{v}</dd></div>
+                  ))}
+                </dl>
+                <p className="mt-3 text-[11px] text-ink/45">Үзүүлэлтүүд жишиг. Албан ёсны техникийн даалгавраар баталгаажна.</p>
+              </div>
+              <button type="button" onClick={() => goToRoom(item.id)} className="mt-5 inline-flex items-center gap-2 rounded-full bg-gold px-6 py-3 text-sm font-bold text-white shadow transition hover:bg-[#b45f05]"><Icon name="compass" size={17} />Энэ өрөө рүү 3D-ээр орох</button>
+              {sel === 2 && <button type="button" onClick={() => goToRoom('K')} className="ml-2 mt-3 inline-flex items-center gap-2 rounded-full border-2 border-ink/15 px-5 py-2.5 text-sm font-bold transition hover:border-gold hover:text-gold">Гал тогоо руу</button>}
+            </div>
+          </div>
+
+          <div className="order-1 lg:order-2">
+            <div className="rounded-3xl border border-ink/10 bg-white p-3 shadow-sm sm:p-5">
+              <div className="relative mx-auto w-full max-w-[420px]" onMouseLeave={() => setHover(null)}>
+              <svg viewBox={`0 0 ${8.8 * S} ${12 * S}`} className="block w-full" role="img" aria-label="64м² байшингийн хавтгай төлөвлөлт" onClick={e => { if (e.target === e.currentTarget) setHover(null); }}>
+                <PlanBase />
+                {Object.entries(PLAN_ZONES).map(([n, polys]) => polys.map((poly, i) => {
+                  const active = Number(n) === act;
+                  return <polygon key={n + i} points={toPts(poly)} fill="#D97706" fillOpacity={active ? 0.3 : 0.001} stroke={active ? '#D97706' : 'none'} strokeWidth="2" className="cursor-pointer transition" onMouseEnter={() => setHover(Number(n))} onClick={() => { setSel(Number(n)); setHover(Number(n)); }} />;
+                }))}
+                {/* number badges */}
+                {Object.entries(PLAN_CENTER).map(([n, c]) => {
+                  const active = Number(n) === act;
+                  return (
+                    <g key={n} className="cursor-pointer" onMouseEnter={() => setHover(Number(n))} onClick={() => { setSel(Number(n)); setHover(Number(n)); }} tabIndex={0} role="button" aria-label={`${n}. ${PLAN_ITEMS.find(p => p.n === Number(n)).name}`} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSel(Number(n)); } }}>
+                      <circle cx={px(c[0])} cy={pz(c[1])} r="15" fill={active ? '#D97706' : '#14532D'} stroke="#fff" strokeWidth="3" />
+                      <text x={px(c[0])} y={pz(c[1]) + 5.5} textAnchor="middle" fontSize="15" fontWeight="800" fill="#fff" fontFamily="Montserrat, sans-serif">{n}</text>
+                    </g>
+                  );
+                })}
+                <text x={px(-4)} y={pz(-4.15)} fontSize="11" fontWeight="700" fill="#6b645d" fontFamily="Montserrat, sans-serif">8000мм × 8000мм</text>
+                <text x={px(-3.9)} y={pz(7.45)} fontSize="11" fontWeight="700" fill="#6b645d" fontFamily="Montserrat, sans-serif">Урд тал • террас баруун талд</text>
+              </svg>
+              {hover && TECH[hover] && (() => {
+                const c = PLAN_CENTER[hover], lp = clamp(px(c[0]) / (8.8 * S) * 100, 30, 70), tp = pz(c[1]) / (12 * S) * 100, below = tp < 50;
+                return (
+                  <div role="tooltip" className="pointer-events-none absolute z-10 w-56 rounded-2xl bg-ink p-3.5 text-cream shadow-2xl" style={{ left: lp + '%', top: below ? (tp + 5) + '%' : (tp - 4) + '%', transform: below ? 'translateX(-50%)' : 'translate(-50%,-100%)' }}>
+                    <p className="text-[10px] font-bold uppercase tracking-[.16em] text-gold">{hover}. {TECH_NAME[hover]}</p>
+                    <p className="tnum mt-1 text-lg font-extrabold">{TECH_AREA[hover]}</p>
+                    <p className="mt-1.5 text-[11px] leading-snug text-cream/75">{TECH[hover].materials}</p>
+                    <p className="mt-1.5 text-[11px] font-semibold leading-snug text-pine">{TECH[hover].insulation}</p>
+                  </div>
+                );
+              })()}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* ---------- estimator ---------- */
+const AREAS = [
+  { m: 36, days: [18, 25], note: 'Жижиг гэр бүл, зуслан' },
+  { m: 48, days: [20, 28], note: 'Хоёр хүний гэр' },
+  { m: 64, days: [25, 35], note: 'Онцлох загвар', hot: true },
+  { m: 80, days: [30, 40], note: 'Том гэр бүл' },
+];
+const FINISH = [
+  { id: 'std', label: 'Стандарт түлхүүр гардуулах', rate: 2100000, days: 0, note: 'Цэвэр, бэлэн засалтай гардуулга' },
+  { id: 'lux', label: 'Люкс модон засал', rate: 2520000, days: 5, note: 'Модон ханын засал, сонгомол материал' },
+];
+const ADDONS = [
+  { id: 'terr', label: 'Нэмэлт террас & сүүдрэвч', perM2: 0, flat: 14500000, days: 4 },
+  { id: 'plumb', label: 'Цэвэр бохир усны иж бүрэн шийдэл', perM2: 0, flat: 11800000, days: 3 },
+];
+const HEAT_PER_M2 = 75000, HEAT_DAYS = 2, DOWN_PCT = 0.3, TERMS = [12, 24, 36, 48, 60];
+const fmt = n => Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',') + '₮';
+
+function quoteText(o) {
+  return [
+    'Бэлэг Хаус ХХК. Үнийн санал (урьдчилсан)',
+    `Загвар: ${o.area}м²`,
+    `Дотоод засал: ${o.finish}`,
+    `Нэмэлт: ${o.adds.length ? o.adds.join(', ') : 'сонгоогүй'}`,
+    'Урамшуулал: Цахилгаан халаалтын систем ҮНЭГҮЙ дагалдана',
+    `Нийт үнэ: ${fmt(o.total)}`,
+    `1м²-ийн үнэ: ${fmt(o.perM2)}`,
+    `Урьдчилгаа 30%: ${fmt(o.down)}`,
+    `Хуваан төлөлт: сар бүр ${fmt(o.monthly)} (${o.term} сар, жилийн ${o.rate}%)`,
+    `Үйлдвэрлэл ба угсралт: ${o.days[0]}–${o.days[1]} хоног`,
+  ].join('\n');
+}
+
+function Estimator({ onOrder }) {
+  const [area, setArea] = useState(64), [finish, setFinish] = useState('std'), [adds, setAdds] = useState({ terr: false, plumb: false });
+  const [term, setTerm] = useState(36), [rate, setRate] = useState(12), [copy, setCopy] = useState(null);
+  const a = AREAS.find(x => x.m === area), f = FINISH.find(x => x.id === finish);
+  const lines = [{ k: `${a.m}м² × ${fmt(f.rate)}/м²`, v: a.m * f.rate }];
+  let dMin = a.days[0] + f.days + HEAT_DAYS, dMax = a.days[1] + f.days + HEAT_DAYS;
+  const addLabels = [];
+  ADDONS.forEach(x => { if (adds[x.id]) { lines.push({ k: x.label, v: x.perM2 * a.m + x.flat }); dMin += x.days; dMax += x.days; addLabels.push(x.label); } });
+  const total = lines.reduce((s2, l) => s2 + l.v, 0);
+  const perM2 = total / a.m, down = total * DOWN_PCT, loan = total - down, r = rate / 1200;
+  const monthly = r === 0 ? loan / term : loan * r / (1 - Math.pow(1 + r, -term));
+  const over = monthly * term - loan, heatValue = HEAT_PER_M2 * a.m;
+  const summary = { area: a.m, finish: f.label, adds: addLabels, total, perM2, down, monthly, term, rate, days: [dMin, dMax] };
+  summary.text = quoteText(summary);
+  useEffect(() => { setCopy(null); }, [area, finish, adds, term, rate]);
+  const doCopy = async () => {
+    try { await navigator.clipboard.writeText(summary.text); setCopy('ok'); } catch (_) { setCopy('fail'); }
+  };
+  const Promo = ({ small }) => (
+    <span className={`inline-flex items-center gap-2 rounded-full bg-gold font-extrabold text-white shadow ${small ? 'px-3 py-1.5 text-[11px] leading-tight' : 'px-4 py-2 text-xs uppercase tracking-wide'}`}>
+      <Icon name="flame" size={small ? 14 : 16} />Урамшуулал: Цахилгаан халаалтын систем ҮНЭГҮЙ дагалдана
+    </span>
+  );
+  return (
+    <section id="estimator" className="scroll-mt-20 bg-white py-16 sm:py-24">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6">
+        <p className="text-xs font-semibold uppercase tracking-[.22em] text-gold">Үнийн тооцоолуур</p>
+        <h2 className="mt-3 max-w-3xl text-3xl font-extrabold sm:text-4xl">Үнэ, урьдчилгаа, сарын төлбөрөө нэг дор тооцоол</h2>
+        <div className="mt-5"><Promo /></div>
+        <div className="mt-10 grid gap-8 lg:grid-cols-[1.2fr_1fr]">
+          <div className="grid gap-8">
+            <fieldset>
+              <legend className="mb-3 text-sm font-bold">1. Хэмжээ сонгох</legend>
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                {AREAS.map(x => (
+                  <label key={x.m} className={`relative cursor-pointer rounded-2xl border-2 px-4 py-4 transition ${area === x.m ? 'border-forest bg-forest/5' : 'border-ink/10 hover:border-forest/40'}`}>
+                    <input type="radio" name="area" className="sr-only" checked={area === x.m} onChange={() => setArea(x.m)} id={`area-${x.m}`} />
+                    <span className="tnum block text-xl font-extrabold text-forest">{x.m}м²</span>
+                    <span className="mt-1 block text-[11px] font-semibold leading-snug text-ink/60">{x.note}</span>
+                    {x.hot && <span className="absolute -top-2.5 right-3 rounded-full bg-gold px-2 py-0.5 text-[10px] font-bold text-white">Онцлох</span>}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            <fieldset>
+              <legend className="mb-3 text-sm font-bold">2. Дотоод засал</legend>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {FINISH.map(x => (
+                  <label key={x.id} className={`cursor-pointer rounded-2xl border-2 px-5 py-4 transition ${finish === x.id ? 'border-forest bg-forest/5' : 'border-ink/10 hover:border-forest/40'}`}>
+                    <input type="radio" name="finish" className="sr-only" checked={finish === x.id} onChange={() => setFinish(x.id)} id={`fin-${x.id}`} />
+                    <span className="block text-[15px] font-bold">{x.label}</span>
+                    <span className="mt-1 block text-xs text-ink/60">{x.note}</span>
+                    <span className="tnum mt-2 block text-xs font-bold text-forest">{fmt(x.rate)} / м²</span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            <fieldset>
+              <legend className="mb-3 text-sm font-bold">3. Нэмэлт шийдлүүд</legend>
+              <div className="grid gap-3">
+                <div className="flex items-center justify-between gap-4 rounded-2xl border-2 border-gold bg-gold/10 px-5 py-4">
+                  <span className="flex items-center gap-3"><span className="grid h-5 w-5 place-items-center rounded bg-gold text-white"><Icon name="check" size={14} strokeWidth={3} /></span><span className="text-[15px] font-bold">Цахилгаан халаалтын систем</span></span>
+                  <span className="shrink-0 text-right"><span className="tnum block text-xs text-ink/50 line-through">{fmt(heatValue)}</span><span className="block text-xs font-extrabold text-gold">ҮНЭГҮЙ</span></span>
+                </div>
+                {ADDONS.map(x => (
+                  <label key={x.id} className={`flex cursor-pointer items-center justify-between gap-4 rounded-2xl border-2 px-5 py-4 transition ${adds[x.id] ? 'border-gold bg-gold/5' : 'border-ink/10 hover:border-gold/40'}`}>
+                    <span className="flex items-center gap-3">
+                      <input type="checkbox" id={`add-${x.id}`} checked={!!adds[x.id]} onChange={e => setAdds({ ...adds, [x.id]: e.target.checked })} className="h-5 w-5 rounded border-ink/30" style={{ accentColor: '#D97706' }} />
+                      <span className="text-[15px] font-bold">{x.label}</span>
+                    </span>
+                    <span className="tnum shrink-0 text-xs font-semibold text-ink/55">+{fmt(x.perM2 * a.m + x.flat)}</span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            <fieldset>
+              <legend className="mb-3 text-sm font-bold">4. Хуваан төлөлт (лизинг)</legend>
+              <p className="mb-3 text-xs text-ink/60">Урьдчилгаа {DOWN_PCT * 100}% төлж, үлдсэнийг сар бүр тэнцүү хэсгээр төлнө.</p>
+              <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Төлөх хугацаа">
+                {TERMS.map(t => (
+                  <button key={t} type="button" role="radio" aria-checked={term === t} onClick={() => setTerm(t)}
+                    className={`tnum rounded-full border-2 px-5 py-2.5 text-sm font-bold transition ${term === t ? 'border-forest bg-forest text-white' : 'border-ink/15 hover:border-forest/50'}`}>{t} сар</button>
+                ))}
+              </div>
+              <div className="mt-5">
+                <label htmlFor="rate" className="flex items-center justify-between text-sm font-bold"><span>Жилийн хүү</span><span className="tnum text-forest">{rate}%</span></label>
+                <input id="rate" type="range" min="0" max="20" step="0.5" value={rate} onChange={e => setRate(Number(e.target.value))} className="mt-2 w-full" />
+                <p className="mt-1 text-[11px] text-ink/50">Хүү, хугацаа жишиг. Банк эсвэл лизингийн байгууллагын нөхцөлөөр баталгаажна.</p>
+              </div>
+            </fieldset>
+          </div>
+
+          <aside className="h-fit rounded-3xl bg-ink p-6 text-cream shadow-2xl sm:p-7 lg:sticky lg:top-24" aria-live="polite">
+            <Promo small />
+            <p className="mt-5 text-xs font-semibold uppercase tracking-[.2em] text-pine">Нийт үнэ</p>
+            <p className="tnum mt-1 break-words text-4xl font-extrabold sm:text-[2.6rem]">{fmt(total)}</p>
+            <p className="tnum mt-1 text-sm text-cream/70">1м²-ийн үнэ: <span className="font-bold text-cream">{fmt(perM2)}</span></p>
+            <ul className="mt-5 grid gap-2 border-t border-cream/15 pt-5 text-sm">
+              {lines.map((l, i) => <li key={i} className="flex justify-between gap-4"><span className="text-cream/70">{l.k}</span><span className="tnum shrink-0 font-semibold">{fmt(l.v)}</span></li>)}
+              <li className="flex justify-between gap-4"><span className="text-cream/70">Цахилгаан халаалт</span><span className="shrink-0 font-extrabold text-gold">ҮНЭГҮЙ</span></li>
+            </ul>
+            <div className="mt-5 rounded-2xl bg-cream/10 p-4">
+              <p className="text-[11px] font-semibold uppercase tracking-[.16em] text-pine">Хуваан төлөлт • {term} сар</p>
+              <div className="mt-3 grid grid-cols-2 gap-3">
+                <div><p className="text-xs text-cream/60">Урьдчилгаа 30%</p><p className="tnum text-lg font-extrabold">{fmt(down)}</p></div>
+                <div><p className="text-xs text-cream/60">Сар бүр</p><p className="tnum text-lg font-extrabold text-gold">{fmt(monthly)}</p></div>
+              </div>
+              <p className="tnum mt-3 border-t border-cream/15 pt-3 text-xs text-cream/60">Нийт төлөх дүн {fmt(down + monthly * term)}{over > 1 && <span> • хүүний нийлбэр {fmt(over)}</span>}</p>
+            </div>
+            <div className="mt-4 flex items-center gap-3 rounded-2xl bg-cream/10 p-4">
+              <Icon name="clock" size={22} className="text-gold" />
+              <div><p className="text-xs text-cream/60">Үйлдвэрлэл ба угсралт</p><p className="tnum text-lg font-extrabold">{dMin}–{dMax} хоног</p></div>
+            </div>
+            <div className="mt-5 grid gap-3">
+              <button type="button" onClick={() => onOrder(summary)} className="flex items-center justify-center gap-2 rounded-full bg-gold px-6 py-3.5 text-sm font-bold text-white transition hover:bg-[#b45f05]"><Icon name="phone" size={17} />Утасны дугаар үлдээж захиалга өгөх</button>
+              <button type="button" onClick={doCopy} className="flex items-center justify-center gap-2 rounded-full border-2 border-cream/30 px-6 py-3 text-sm font-bold transition hover:bg-cream/10"><Icon name="send" size={17} />Үнийн санал хуулж авах</button>
+            </div>
+            {copy === 'ok' && <p role="status" className="mt-3 rounded-xl bg-forest/60 p-3 text-xs font-semibold">Үнийн санал хууллаа. Мессеж эсвэл имэйлдээ буулгаж болно.</p>}
+            {copy === 'fail' && (
+              <div role="status" className="mt-3">
+                <p className="text-xs font-semibold text-pine">Хөтөч хуулахыг зөвшөөрөхгүй байна. Доорх бичвэрийг сонгоод өөрөө хуулна уу.</p>
+                <textarea readOnly rows="9" value={summary.text} onFocus={e => e.target.select()} aria-label="Үнийн саналын бичвэр" className="mt-2 w-full rounded-xl border border-cream/20 bg-cream/10 p-3 text-xs text-cream" />
+              </div>
+            )}
+            <p className="mt-4 text-[11px] leading-relaxed text-cream/50">Демо тооцоо. Бодит үнэ, хугацаа газрын нөхцөл, сонгосон материалаар баталгаажсан албан ёсны санал дээр тодорхойлогдоно.</p>
+          </aside>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function Services() {
+  const items = [
+    { icon: 'home', t: 'Nordic & A-Frame барилга', d: 'Байгальд ээлтэй модон бүтэцтэй, 4 улирлын дулаалгатай Нордик болон A-Frame загварын амины орон сууц.' },
+    { icon: 'pen', t: 'Захиалгат архитектурын зураг төсөл', d: 'Таны газар, гэр бүлийн хэрэгцээнд тааруулсан тусгай төлөвлөлт, 3D дүрслэл.' },
+    { icon: 'flame', t: 'Халаалт, сантехникийн инженерчлэл', d: 'Цахилгаан халаалт, цэвэр бохир усны иж бүрэн шийдэл, техникийн өрөөний тоноглол.' },
+    { icon: 'truck', t: 'Түлхүүр гардуулах хүргэлт', d: 'Үйлдвэрлэл, тээвэр, угсралтыг Монгол даяар нэг багаар гүйцэтгэж, бэлэн байшинг хүлээлгэн өгнө.' },
+  ];
+  return (
+    <section id="services" className="scroll-mt-20 py-16 sm:py-24">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6">
+        <p className="text-xs font-semibold uppercase tracking-[.22em] text-gold">Үйлчилгээ</p>
+        <h2 className="mt-3 max-w-3xl text-3xl font-extrabold sm:text-4xl">Зураг төслөөс түлхүүр гардуулах хүртэл нэг баг</h2>
+        <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          {items.map((s, i) => (
+            <article key={s.t} className="group rounded-3xl border border-ink/10 bg-white p-6 transition hover:-translate-y-1 hover:border-forest/40 hover:shadow-xl">
+              <span className="grid h-12 w-12 place-items-center rounded-2xl bg-forest/10 text-forest transition group-hover:bg-forest group-hover:text-white"><Icon name={s.icon} size={24} /></span>
+              <h3 className="mt-5 text-lg font-extrabold leading-snug">{s.t}</h3>
+              <p className="mt-2 text-sm leading-relaxed text-ink/65">{s.d}</p>
+            </article>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function Contact({ order, clearOrder }) {
+  const [f, setF] = useState({ name: '', phone: '', msg: '' }), [done, setDone] = useState(false);
+  const nameRef = useRef(null);
+  useEffect(() => {
+    if (order) { setF(v => ({ ...v, msg: order.text })); setDone(false); setTimeout(() => { nameRef.current && nameRef.current.focus({ preventScroll: true }); }, 500); }
+  }, [order && order.token]);
+  const submit = e => { e.preventDefault(); setDone(true); };
+  const field = 'mt-1.5 w-full rounded-xl border border-ink/15 bg-white px-4 py-3 text-sm outline-none transition focus:border-forest focus:ring-2 focus:ring-forest/20';
+  const rows = order ? [
+    ['Загвар', `${order.area}м²`], ['Дотоод засал', order.finish], ['Нэмэлт', order.adds.length ? order.adds.join(', ') : 'Сонгоогүй'],
+    ['Нийт үнэ', fmt(order.total)], ['Урьдчилгаа 30%', fmt(order.down)], [`Сар бүр (${order.term} сар)`, fmt(order.monthly)],
+  ] : [];
+  return (
+    <section id="contact" className="scroll-mt-20 bg-forest py-16 text-white sm:py-24">
+      <div className="mx-auto grid max-w-7xl gap-10 px-4 sm:px-6 lg:grid-cols-2">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-[.22em] text-pine">Холбоо барих</p>
+          <h2 className="mt-3 text-3xl font-extrabold sm:text-4xl">Бэлэг Хаус ХХК</h2>
+          <p className="mt-4 max-w-md text-white/75">Загвараа сонгох, үнийн санал авах эсвэл газар дээр нь уулзах хүсэлтээ бидэнд илгээгээрэй.</p>
+          <ul className="mt-8 grid gap-4">
+            {PHONES.map(p => <li key={p}><a href={`tel:${p.replace('-', '')}`} className="inline-flex items-center gap-3 text-xl font-extrabold hover:text-pine"><span className="grid h-11 w-11 place-items-center rounded-full bg-white/10"><Icon name="phone" size={20} /></span><span className="tnum">{p}</span></a></li>)}
+            <li className="inline-flex items-center gap-3 text-sm"><span className="grid h-11 w-11 place-items-center rounded-full bg-white/10"><Icon name="globe" size={20} /></span><a href="https://barilga.mn/company/1280" className="font-semibold underline decoration-white/40 underline-offset-4 hover:text-pine">barilga.mn/company/1280</a></li>
+          </ul>
+          <div className="mt-8 flex flex-wrap gap-3">
+            <a href="https://wa.me/97690029072" className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-3 text-sm font-bold text-forest transition hover:bg-pine"><Icon name="message" size={18} />WhatsApp</a>
+            <a href="https://www.facebook.com/search/top?q=%D0%91%D1%8D%D0%BB%D1%8D%D0%B3%20%D0%A5%D0%B0%D1%83%D1%81" className="inline-flex items-center gap-2 rounded-full border border-white/40 px-5 py-3 text-sm font-bold transition hover:bg-white/10"><Icon name="facebook" size={18} />Facebook</a>
+          </div>
+        </div>
+        <form onSubmit={submit} className="rounded-3xl bg-cream p-6 text-ink shadow-2xl sm:p-8">
+          <h3 className="text-xl font-extrabold">{order ? 'Захиалгын хүсэлт' : 'Дуудлагын хүсэлт'}</h3>
+          <p className="mt-1 text-sm text-ink/60">Нэр, утасны дугаараа үлдээгээрэй.</p>
+          {order && (
+            <div className="mt-4 rounded-2xl border border-gold/40 bg-gold/10 p-4">
+              <div className="flex items-center justify-between gap-3"><p className="text-xs font-bold uppercase tracking-wider text-gold">Тооцооллоос автоматаар орсон</p><button type="button" onClick={clearOrder} className="text-xs font-semibold text-ink/60 underline underline-offset-2 hover:text-ink">Арилгах</button></div>
+              <dl className="mt-3 grid gap-x-4 gap-y-1.5 text-sm sm:grid-cols-2">
+                {rows.map(([k, v]) => <div key={k} className="flex justify-between gap-3 sm:block"><dt className="text-xs text-ink/55">{k}</dt><dd className="tnum font-bold">{v}</dd></div>)}
+              </dl>
+              <p className="mt-3 flex items-center gap-1.5 text-xs font-bold text-forest"><Icon name="flame" size={14} />Цахилгаан халаалт ҮНЭГҮЙ</p>
+            </div>
+          )}
+          <label htmlFor="cf-name" className="mt-5 block text-xs font-bold uppercase tracking-wider text-ink/60">Нэр</label>
+          <input id="cf-name" ref={nameRef} required value={f.name} onChange={e => setF({ ...f, name: e.target.value })} className={field} autoComplete="name" />
+          <label htmlFor="cf-phone" className="mt-4 block text-xs font-bold uppercase tracking-wider text-ink/60">Утасны дугаар</label>
+          <input id="cf-phone" required inputMode="tel" value={f.phone} onChange={e => setF({ ...f, phone: e.target.value })} className={field} autoComplete="tel" />
+          <label htmlFor="cf-msg" className="mt-4 block text-xs font-bold uppercase tracking-wider text-ink/60">Сонирхож буй загвар, нэмэлт мэдээлэл</label>
+          <textarea id="cf-msg" rows={order ? 9 : 3} value={f.msg} onChange={e => setF({ ...f, msg: e.target.value })} className={field} />
+          <button type="submit" className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-full bg-gold px-6 py-3.5 text-sm font-bold text-white transition hover:bg-[#b45f05]"><Icon name="send" size={17} />{order ? 'Захиалгын хүсэлт өгөх' : 'Дуудлага захиалах'}</button>
+          {done && <p role="status" className="mt-4 rounded-xl bg-forest/10 p-3 text-sm font-semibold text-forest">Энэ нь демо хуудас тул хүсэлт илгээгдээгүй. Яг одоо 9002-9072 эсвэл 8899-8094 дугаарт залгана уу.</p>}
+        </form>
+      </div>
+    </section>
+  );
+}
+
+function Footer() {
+  return (
+    <footer className="bg-ink py-12 text-cream">
+      <div className="mx-auto flex max-w-7xl flex-col gap-8 px-4 sm:px-6 md:flex-row md:items-center md:justify-between">
+        <div className="flex items-center gap-5"><Logo variant="circle" size={96} light /><div><p className="text-lg font-extrabold">Бэлэг Хаус ХХК</p><p className="script text-xl text-pine">Таны гэр - Бидний амжилт</p><p className="mt-1 text-[11px] font-semibold tracking-[.2em] text-cream/50">NORDIC • A-FRAME</p></div></div>
+        <div className="grid gap-1 text-sm text-cream/75 md:text-right">
+          <p className="tnum font-semibold">{PHONES.join(' • ')}</p>
+          <a href="https://barilga.mn/company/1280" className="hover:text-pine">barilga.mn/company/1280</a>
+          <p className="mt-2 text-xs text-cream/45">© 2026 Бэлэг Хаус ХХК. Демо вэбсайт.</p>
+        </div>
+      </div>
+    </footer>
+  );
+}
+
+/* =====================================================================
+   APP
+   ===================================================================== */
+function App() {
+  const [mode, setMode] = useState('orbit');
+  const [cutaway, setCutaway] = useState(false);
+  const [evening, setEvening] = useState(false);
+  const [startSpot, setStartSpot] = useState('T');
+  const [command, setCommand] = useState(null);
+  const [room, setRoom] = useState('T');
+  const [sel, setSel] = useState(1);
+  const [order, setOrder] = useState(null);
+  const tokenRef = useRef(0);
+  const scrollTo = id => { const el = document.getElementById(id); el && el.scrollIntoView({ behavior: 'smooth' }); };
+
+  const goToRoom = useCallback((id) => {
+    if (mode === 'tour') { tokenRef.current += 1; setCommand({ id, token: tokenRef.current }); }
+    else { setCutaway(false); setStartSpot(id); setRoom(id); setMode('tour'); }
+  }, [mode]);
+  const enterFromAnywhere = (id) => { goToRoom(id); scrollTo('tour'); };
+  const changeMode = m => { if (m === 'orbit') { setMode('orbit'); } else goToRoom('T'); };
+
+  return (
+    <div>
+      <Navbar />
+      <Hero enterTour={() => enterFromAnywhere('T')} scrollTo={scrollTo} />
+      <TourStudio mode={mode} setMode={changeMode} cutaway={cutaway} setCutaway={setCutaway} evening={evening} setEvening={setEvening}
+        startSpot={startSpot} command={command} room={room} setRoom={setRoom} goToRoom={goToRoom} />
+      <Floorplan sel={sel} setSel={setSel} goToRoom={enterFromAnywhere} />
+      <Services />
+      <Estimator onOrder={o => { setOrder({ ...o, token: Date.now() }); scrollTo('contact'); }} />
+      <Contact order={order} clearOrder={() => setOrder(null)} />
+      <Footer />
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+</script>
+</body>
+</html>
